@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package elwark.identity.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/identity/admin/v1/models.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
+
+service AccountAdminService {
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse);
+  rpc BlockAccount(BlockAccountRequest) returns (BlockAccountResponse);
+  rpc UnblockAccount(UnblockAccountRequest) returns (UnblockAccountResponse);
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+  rpc ListExternalIdentities(ListExternalIdentitiesRequest) returns (ListExternalIdentitiesResponse);
+  rpc UnlinkExternalIdentity(UnlinkExternalIdentityRequest) returns (UnlinkExternalIdentityResponse);
+}
+
+message ListAccountsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional string application_id = 2;
+  optional string state = 3;
+}
+
+message ListAccountsResponse {
+  repeated AdminAccount items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetAccountRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message GetAccountResponse {
+  AdminAccount account = 1;
+}
+
+message UpdateAccountRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  AccountProfilePatch patch = 2;
+  google.protobuf.FieldMask fields = 3;
+  elwark.common.v1.MutationContext mutation = 4;
+}
+
+message UpdateAccountResponse {
+  AdminAccount account = 1;
+}
+
+message BlockAccountRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  google.protobuf.Timestamp blocked_until = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message BlockAccountResponse {
+  AdminAccount account = 1;
+}
+
+message UnblockAccountRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+
+message UnblockAccountResponse {
+  AdminAccount account = 1;
+}
+
+message DeleteAccountRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+
+message DeleteAccountResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message ListExternalIdentitiesRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListExternalIdentitiesResponse {
+  repeated ExternalIdentitySummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message UnlinkExternalIdentityRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.ResourceId identity_id = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message UnlinkExternalIdentityResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}

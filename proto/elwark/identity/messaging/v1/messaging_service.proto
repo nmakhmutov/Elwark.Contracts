@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package elwark.identity.messaging.v1;
+
+import "elwark/common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Messaging.V1";
+
+enum MessageStatus {
+  MESSAGE_STATUS_UNSPECIFIED = 0;
+  MESSAGE_STATUS_QUEUED = 1;
+  MESSAGE_STATUS_PREPARING = 2;
+  MESSAGE_STATUS_SENDING = 3;
+  MESSAGE_STATUS_RETRY_WAIT = 4;
+  MESSAGE_STATUS_PROVIDER_ACCEPTED = 5;
+  MESSAGE_STATUS_DELIVERED = 6;
+  MESSAGE_STATUS_BOUNCED = 7;
+  MESSAGE_STATUS_CANCELLED = 8;
+  MESSAGE_STATUS_EXPIRED = 9;
+  MESSAGE_STATUS_FAILED = 10;
+  MESSAGE_STATUS_DELIVERY_UNKNOWN = 11;
+}
+message FolioLicenseIssuedV1 {
+  elwark.common.v1.ResourceId license_id = 1;
+  string product_name = 2;
+  int32 major_version = 3;
+}
+message FolioLicenseKeyV1 {
+  elwark.common.v1.ResourceId license_id = 1;
+  string protected_license_key = 2;
+}
+message FitSyncAttentionV1 {
+  elwark.common.v1.ResourceId connection_id = 1;
+  string reason_code = 2;
+}
+message EnqueueMessageRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  string source_message_id = 2;
+  string idempotency_key = 3;
+  google.protobuf.Timestamp source_occurred_at = 4;
+  optional string channel_code = 5;
+  oneof payload {
+    FolioLicenseIssuedV1 folio_license_issued = 10;
+    FolioLicenseKeyV1 folio_license_key = 11;
+    FitSyncAttentionV1 fit_sync_attention = 12;
+  }
+}
+message EnqueueMessageResponse {
+  elwark.common.v1.ResourceId message_id = 1;
+  MessageStatus status = 2;
+  google.protobuf.Timestamp accepted_at = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  bool replayed = 5;
+}
+message GetMessageStatusRequest {
+  elwark.common.v1.ResourceId message_id = 1;
+}
+message GetMessageStatusResponse {
+  elwark.common.v1.ResourceId message_id = 1;
+  MessageStatus status = 2;
+  optional string error_code = 3;
+  google.protobuf.Timestamp updated_at = 4;
+  optional string channel_code = 5;
+}
+message CancelMessageRequest {
+  elwark.common.v1.ResourceId message_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+message CancelMessageResponse {
+  elwark.common.v1.ResourceId message_id = 1;
+  MessageStatus status = 2;
+  bool replayed = 3;
+}
+service MessagingService {
+  rpc EnqueueMessage(EnqueueMessageRequest) returns (EnqueueMessageResponse);
+  rpc GetMessageStatus(GetMessageStatusRequest) returns (GetMessageStatusResponse);
+  rpc CancelMessage(CancelMessageRequest) returns (CancelMessageResponse);
+}

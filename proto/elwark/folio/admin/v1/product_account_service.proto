@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package elwark.folio.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/folio/admin/v1/models.proto";
+
+option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
+
+service ProductAccountService {
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  rpc ListAccountLicenses(ListAccountLicensesRequest) returns (ListAccountLicensesResponse);
+  rpc SetProductAccess(SetProductAccessRequest) returns (SetProductAccessResponse);
+}
+
+message ListAccountsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional bool product_access = 2;
+}
+
+message ListAccountsResponse {
+  repeated ProductAccountSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetAccountRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message GetAccountResponse {
+  ProductAccountSummary account = 1;
+}
+
+message ListAccountLicensesRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListAccountLicensesResponse {
+  repeated LicenseSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message SetProductAccessRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  bool enabled = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message SetProductAccessResponse {
+  ProductAccountSummary account = 1;
+}

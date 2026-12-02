@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package elwark.identity.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/identity/admin/v1/models.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
+
+service ContactAdminService {
+  rpc ListContactPoints(ListContactPointsRequest) returns (ListContactPointsResponse);
+}
+
+message ListContactPointsRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListContactPointsResponse {
+  repeated ContactPoint items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}

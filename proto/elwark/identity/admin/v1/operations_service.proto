@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package elwark.identity.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/identity/admin/v1/models.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
+
+service IdentityOperationsService {
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse);
+  rpc ListWorkers(ListWorkersRequest) returns (ListWorkersResponse);
+  rpc GetMessageQueueOverview(GetMessageQueueOverviewRequest) returns (GetMessageQueueOverviewResponse);
+  rpc ListClients(ListClientsRequest) returns (ListClientsResponse);
+  rpc GetClient(GetClientRequest) returns (GetClientResponse);
+}
+
+message ListAuditEventsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional elwark.common.v1.AccountId actor_account_id = 2;
+  google.protobuf.Timestamp from = 3;
+  google.protobuf.Timestamp to = 4;
+  optional string action = 5;
+}
+
+message ListAuditEventsResponse {
+  repeated AuditEventSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListWorkersRequest {}
+
+message ListWorkersResponse {
+  repeated WorkerSummary workers = 1;
+}
+
+message GetMessageQueueOverviewRequest {}
+
+message GetMessageQueueOverviewResponse {
+  int64 queued = 1;
+  int64 retrying = 2;
+  int64 unknown = 3;
+  optional int64 oldest_due_age_seconds = 4;
+}
+
+message ListClientsRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListClientsResponse {
+  repeated ClientSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetClientRequest {
+  string client_id = 1;
+}
+
+message GetClientResponse {
+  ClientSummary client = 1;
+}

@@ -1,0 +1,140 @@
+syntax = "proto3";
+
+package elwark.folio.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/folio/admin/v1/models.proto";
+
+option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
+
+service LicenseService {
+  rpc ListLicenses(ListLicensesRequest) returns (ListLicensesResponse);
+  rpc GetLicense(GetLicenseRequest) returns (GetLicenseResponse);
+  rpc IssueGift(IssueGiftRequest) returns (IssueGiftResponse);
+  rpc RevokeLicense(RevokeLicenseRequest) returns (RevokeLicenseResponse);
+  rpc AssignLicenseGroup(AssignLicenseGroupRequest) returns (AssignLicenseGroupResponse);
+  rpc ListFeatureOverrides(ListFeatureOverridesRequest) returns (ListFeatureOverridesResponse);
+  rpc SetFeatureOverride(SetFeatureOverrideRequest) returns (SetFeatureOverrideResponse);
+  rpc ClearFeatureOverride(ClearFeatureOverrideRequest) returns (ClearFeatureOverrideResponse);
+  rpc PreviewFeatureAccess(PreviewFeatureAccessRequest) returns (PreviewFeatureAccessResponse);
+  rpc ListDeviceActivations(ListDeviceActivationsRequest) returns (ListDeviceActivationsResponse);
+  rpc ListValidationEvents(ListValidationEventsRequest) returns (ListValidationEventsResponse);
+}
+
+message ListLicensesRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional string status = 2;
+  optional string source = 3;
+  optional elwark.common.v1.AccountId account_id = 4;
+}
+
+message ListLicensesResponse {
+  repeated LicenseSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetLicenseRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+}
+
+message GetLicenseResponse {
+  LicenseDetails license = 1;
+}
+
+message IssueGiftRequest {
+  elwark.common.v1.AccountId recipient_account_id = 1;
+  string product_id = 2;
+  int32 major_version = 3;
+  optional int32 seats = 4;
+  elwark.common.v1.MutationContext mutation = 5;
+}
+
+message IssueGiftResponse {
+  LicenseSummary license = 1;
+}
+
+message RevokeLicenseRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+
+message RevokeLicenseResponse {
+  LicenseSummary license = 1;
+}
+
+message AssignLicenseGroupRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+  elwark.common.v1.ResourceId group_id = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message AssignLicenseGroupResponse {
+  LicenseSummary license = 1;
+}
+
+message ListFeatureOverridesRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListFeatureOverridesResponse {
+  repeated FeatureOverride items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message SetFeatureOverrideRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+  FeatureOverride override = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message SetFeatureOverrideResponse {
+  FeatureOverride override = 1;
+}
+
+message ClearFeatureOverrideRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+  string flag_id = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message ClearFeatureOverrideResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message PreviewFeatureAccessRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+  elwark.common.v1.ResourceId registered_build_id = 2;
+}
+
+message PreviewFeatureAccessResponse {
+  repeated FeatureOverride effective_features = 1;
+}
+
+message ListDeviceActivationsRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListDeviceActivationsResponse {
+  repeated DeviceActivationSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListValidationEventsRequest {
+  elwark.common.v1.ResourceId license_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListValidationEventsResponse {
+  repeated ValidationSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}

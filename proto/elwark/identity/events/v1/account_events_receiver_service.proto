@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package elwark.identity.events.v1;
+
+import "elwark/common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Events.V1";
+
+message AccountCreated {
+  string display_name = 1;
+  string locale = 2;
+  string time_zone = 3;
+}
+message ProfileUpdated {
+  string display_name = 1;
+  string locale = 2;
+  string time_zone = 3;
+  optional string avatar_uri = 4;
+}
+message AccountDisabled {}
+message AccountDeleted {}
+message StaffGrantChanged {
+  string application_id = 1;
+  int64 revision = 2;
+}
+message AccountEvent {
+  string event_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  int64 account_revision = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+  oneof event {
+    AccountCreated created = 10;
+    ProfileUpdated profile_updated = 11;
+    AccountDisabled disabled = 12;
+    AccountDeleted deleted = 13;
+    StaffGrantChanged staff_grant_changed = 14;
+  }
+}
+enum DeliveryAckOutcome {
+  DELIVERY_ACK_OUTCOME_UNSPECIFIED = 0;
+  DELIVERY_ACK_OUTCOME_APPLIED = 1;
+  DELIVERY_ACK_OUTCOME_ALREADY_APPLIED = 2;
+  DELIVERY_ACK_OUTCOME_STALE_IGNORED = 3;
+}
+message DeliverAccountEventRequest {
+  AccountEvent event = 1;
+}
+message DeliverAccountEventResponse {
+  string event_id = 1;
+  DeliveryAckOutcome outcome = 2;
+}
+service AccountEventsReceiverService {
+  rpc DeliverAccountEvent(DeliverAccountEventRequest) returns (DeliverAccountEventResponse);
+}

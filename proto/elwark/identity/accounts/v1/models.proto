@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package elwark.identity.accounts.v1;
+
+import "elwark/common/v1/types.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Accounts.V1";
+
+enum AccountState {
+  ACCOUNT_STATE_UNSPECIFIED = 0;
+  ACCOUNT_STATE_ACTIVE = 1;
+  ACCOUNT_STATE_DISABLED = 2;
+  ACCOUNT_STATE_DELETED = 3;
+}
+message AccountSummary {
+  elwark.common.v1.AccountId account_id = 1;
+  string display_name = 2;
+  optional string avatar_uri = 3;
+  string locale = 4;
+  string time_zone = 5;
+  AccountState state = 6;
+  int64 revision = 7;
+}
+message AccountLookupResult {
+  elwark.common.v1.AccountId account_id = 1;
+  optional AccountSummary account = 2;
+}
+message AccountDeliveryState {
+  elwark.common.v1.AccountId account_id = 1;
+  AccountState state = 2;
+  int64 revision = 3;
+  repeated string available_channels = 4;
+}
+message MembershipSummary {
+  elwark.common.v1.AccountId account_id = 1;
+  string application_id = 2;
+  bool active = 3;
+  int64 revision = 4;
+}

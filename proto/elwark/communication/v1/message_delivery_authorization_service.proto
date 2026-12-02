@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package elwark.communication.v1;
+
+import "elwark/common/v1/types.proto";
+
+option csharp_namespace = "Elwark.Contracts.Communication.V1";
+
+service MessageDeliveryAuthorizationService {
+  rpc CheckDelivery(CheckDeliveryRequest) returns (CheckDeliveryResponse);
+}
+
+message CheckDeliveryRequest {
+  string source_message_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  string message_type = 3;
+  string payload_hash = 4;
+  string channel_code = 5;
+}
+
+message CheckDeliveryResponse {
+  bool allowed = 1;
+  string payload_hash = 2;
+  optional string reason_code = 3;
+}

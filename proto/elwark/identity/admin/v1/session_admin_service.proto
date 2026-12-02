@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package elwark.identity.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/identity/admin/v1/models.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
+
+service SessionAdminService {
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  rpc RevokeAccountSessions(RevokeAccountSessionsRequest) returns (RevokeAccountSessionsResponse);
+  rpc ListPasskeys(ListPasskeysRequest) returns (ListPasskeysResponse);
+  rpc RevokePasskey(RevokePasskeyRequest) returns (RevokePasskeyResponse);
+}
+
+message ListSessionsRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListSessionsResponse {
+  repeated SessionSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message RevokeSessionRequest {
+  elwark.common.v1.ResourceId session_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+
+message RevokeSessionResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message RevokeAccountSessionsRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+
+message RevokeAccountSessionsResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message ListPasskeysRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListPasskeysResponse {
+  repeated PasskeySummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message RevokePasskeyRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.ResourceId credential_id = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message RevokePasskeyResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}

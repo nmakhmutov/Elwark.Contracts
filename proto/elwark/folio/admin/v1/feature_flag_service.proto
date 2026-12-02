@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package elwark.folio.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/folio/admin/v1/models.proto";
+import "google/protobuf/field_mask.proto";
+
+option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
+
+service FeatureFlagService {
+  rpc ListFlags(ListFlagsRequest) returns (ListFlagsResponse);
+  rpc GetFlag(GetFlagRequest) returns (GetFlagResponse);
+  rpc CreateFlag(CreateFlagRequest) returns (CreateFlagResponse);
+  rpc UpdateFlag(UpdateFlagRequest) returns (UpdateFlagResponse);
+  rpc DeleteFlag(DeleteFlagRequest) returns (DeleteFlagResponse);
+}
+
+message ListFlagsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional string product_id = 2;
+}
+
+message ListFlagsResponse {
+  repeated FeatureFlag items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetFlagRequest {
+  string flag_id = 1;
+}
+
+message GetFlagResponse {
+  FeatureFlag flag = 1;
+}
+
+message CreateFlagRequest {
+  string flag_id = 1;
+  string product_id = 2;
+  string name = 3;
+  optional string minimum_version = 4;
+  optional string maximum_version = 5;
+  elwark.common.v1.MutationContext mutation = 6;
+}
+
+message CreateFlagResponse {
+  FeatureFlag flag = 1;
+}
+
+message UpdateFlagRequest {
+  string flag_id = 1;
+  FeatureFlagPatch patch = 2;
+  google.protobuf.FieldMask fields = 3;
+  elwark.common.v1.MutationContext mutation = 4;
+}
+
+message UpdateFlagResponse {
+  FeatureFlag flag = 1;
+}
+
+message DeleteFlagRequest {
+  string flag_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+
+message DeleteFlagResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}

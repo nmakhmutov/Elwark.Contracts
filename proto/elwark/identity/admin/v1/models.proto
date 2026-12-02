@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package elwark.identity.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
+
+message AdminAccount {
+  elwark.common.v1.AccountId account_id = 1;
+  string display_name = 2;
+  optional string first_name = 3;
+  optional string last_name = 4;
+  string locale = 5;
+  string time_zone = 6;
+  optional string avatar_uri = 7;
+  bool active = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp last_sign_in_at = 10;
+  optional string block_reason = 11;
+  google.protobuf.Timestamp blocked_until = 12;
+  int64 revision = 13;
+}
+message AccountProfilePatch {
+  string display_name = 1;
+  optional string first_name = 2;
+  optional string last_name = 3;
+  string locale = 4;
+  string time_zone = 5;
+  optional string avatar_uri = 6;
+}
+message ContactPoint {
+  elwark.common.v1.ResourceId contact_id = 1;
+  string channel_code = 2;
+  string address = 3;
+  bool verified = 4;
+  bool primary = 5;
+  google.protobuf.Timestamp verified_at = 6;
+  string delivery_state = 7;
+  int64 revision = 8;
+}
+message ExternalIdentitySummary {
+  elwark.common.v1.ResourceId identity_id = 1;
+  string provider_code = 2;
+  google.protobuf.Timestamp linked_at = 3;
+}
+message Membership {
+  elwark.common.v1.ResourceId membership_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  string application_id = 3;
+  bool active = 4;
+  int64 revision = 5;
+}
+message StaffGrant {
+  elwark.common.v1.ResourceId grant_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  string application_id = 3;
+  string role = 4;
+  int64 revision = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+message SessionSummary {
+  elwark.common.v1.ResourceId session_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  bool staff = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  google.protobuf.Timestamp confirmed_at = 6;
+  bool active = 7;
+}
+message PasskeySummary {
+  elwark.common.v1.ResourceId credential_id = 1;
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp last_used_at = 4;
+}
+message MessageRequestSummary {
+  elwark.common.v1.ResourceId message_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  string application_id = 3;
+  string message_type = 4;
+  string channel_code = 5;
+  string status = 6;
+  int32 attempts = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  optional string error_code = 10;
+  int64 revision = 11;
+}
+message AuditEventSummary {
+  elwark.common.v1.ResourceId event_id = 1;
+  elwark.common.v1.AccountId actor_account_id = 2;
+  string action = 3;
+  string resource_id = 4;
+  google.protobuf.Timestamp occurred_at = 5;
+  string trace_id = 6;
+}
+message WorkerSummary {
+  string instance_id = 1;
+  bool leader = 2;
+  google.protobuf.Timestamp heartbeat_at = 3;
+  string state = 4;
+}
+message ClientSummary {
+  string client_id = 1;
+  string display_name = 2;
+  repeated string permissions = 3;
+  repeated string redirect_uris = 4;
+  bool enabled = 5;
+}

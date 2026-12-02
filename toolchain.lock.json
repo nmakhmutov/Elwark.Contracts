@@ -1,0 +1,9 @@
+{
+  "buf": "1.75.0",
+  "dotnetSdk": "10.0.201",
+  "rust": "1.100.0",
+  "grpcTools": "2.68.1",
+  "googleProtobuf": "3.34.1",
+  "tonic": "0.14.9",
+  "prost": "0.14.3"
+}

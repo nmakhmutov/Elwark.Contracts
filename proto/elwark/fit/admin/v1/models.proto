@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package elwark.fit.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Fit.Admin.V1";
+
+message ConnectionStatus {
+  elwark.common.v1.ResourceId connection_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  string provider_id = 3;
+  string state = 4;
+  repeated string capability_codes = 5;
+  google.protobuf.Timestamp last_synced_at = 6;
+  optional string error_code = 7;
+  int64 revision = 8;
+}
+message SyncJobStatus {
+  elwark.common.v1.ResourceId job_id = 1;
+  elwark.common.v1.ResourceId connection_id = 2;
+  elwark.common.v1.LocalDate from = 3;
+  elwark.common.v1.LocalDate to = 4;
+  repeated string data_types = 5;
+  string status = 6;
+  int32 progress_percent = 7;
+  int32 attempts = 8;
+  int64 generation = 9;
+}
+message ProviderStatus {
+  string provider_id = 1;
+  bool enabled = 2;
+  repeated string capabilities = 3;
+  string service_state = 4;
+}
+message OperationAuditEvent {
+  elwark.common.v1.ResourceId event_id = 1;
+  elwark.common.v1.AccountId actor_account_id = 2;
+  string action = 3;
+  string resource_id = 4;
+  google.protobuf.Timestamp occurred_at = 5;
+  string trace_id = 6;
+}

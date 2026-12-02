@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package elwark.folio.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/folio/admin/v1/models.proto";
+
+option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
+
+service ReleaseService {
+  rpc ListReleases(ListReleasesRequest) returns (ListReleasesResponse);
+  rpc GetRelease(GetReleaseRequest) returns (GetReleaseResponse);
+  rpc ListArtifacts(ListArtifactsRequest) returns (ListArtifactsResponse);
+  rpc ListStorageCleanup(ListStorageCleanupRequest) returns (ListStorageCleanupResponse);
+  rpc ListDesktopRegistrations(ListDesktopRegistrationsRequest) returns (ListDesktopRegistrationsResponse);
+}
+
+message ListReleasesRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional string product_id = 2;
+  optional string channel = 3;
+  optional string status = 4;
+}
+
+message ListReleasesResponse {
+  repeated ReleaseSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetReleaseRequest {
+  elwark.common.v1.ResourceId release_id = 1;
+}
+
+message GetReleaseResponse {
+  ReleaseDetails release = 1;
+}
+
+message ListArtifactsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional elwark.common.v1.ResourceId release_id = 2;
+}
+
+message ListArtifactsResponse {
+  repeated ArtifactSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListStorageCleanupRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional string status = 2;
+}
+
+message ListStorageCleanupResponse {
+  repeated CleanupSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListDesktopRegistrationsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional string product_id = 2;
+  optional string version = 3;
+  optional string status = 4;
+}
+
+message ListDesktopRegistrationsResponse {
+  repeated RegistrationSummary items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}

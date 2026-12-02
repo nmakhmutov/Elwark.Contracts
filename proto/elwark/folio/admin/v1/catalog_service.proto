@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package elwark.folio.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/folio/admin/v1/models.proto";
+import "google/protobuf/field_mask.proto";
+
+option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
+
+service CatalogService {
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+  rpc UpdateProduct(UpdateProductRequest) returns (UpdateProductResponse);
+  rpc ListPrices(ListPricesRequest) returns (ListPricesResponse);
+  rpc GetPrice(GetPriceRequest) returns (GetPriceResponse);
+  rpc CreatePrice(CreatePriceRequest) returns (CreatePriceResponse);
+  rpc UpdatePrice(UpdatePriceRequest) returns (UpdatePriceResponse);
+  rpc DeletePrice(DeletePriceRequest) returns (DeletePriceResponse);
+}
+
+message ListProductsRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListProductsResponse {
+  repeated Product items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetProductRequest {
+  string product_id = 1;
+}
+
+message GetProductResponse {
+  ProductDetails product = 1;
+}
+
+message UpdateProductRequest {
+  string product_id = 1;
+  ProductPatch patch = 2;
+  google.protobuf.FieldMask fields = 3;
+  elwark.common.v1.MutationContext mutation = 4;
+}
+
+message UpdateProductResponse {
+  Product product = 1;
+}
+
+message ListPricesRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional string product_id = 2;
+  optional string provider_id = 3;
+  optional string item_id = 4;
+  optional bool active = 5;
+}
+
+message ListPricesResponse {
+  repeated Price items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetPriceRequest {
+  elwark.common.v1.ResourceId price_id = 1;
+}
+
+message GetPriceResponse {
+  Price price = 1;
+}
+
+message CreatePriceRequest {
+  string product_id = 1;
+  string currency = 2;
+  int64 amount_minor = 3;
+  int32 seats = 4;
+  repeated ProviderPriceMapping provider_mappings = 5;
+  elwark.common.v1.MutationContext mutation = 6;
+}
+
+message CreatePriceResponse {
+  Price price = 1;
+}
+
+message UpdatePriceRequest {
+  elwark.common.v1.ResourceId price_id = 1;
+  bool active = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message UpdatePriceResponse {
+  Price price = 1;
+}
+
+message DeletePriceRequest {
+  elwark.common.v1.ResourceId price_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+
+message DeletePriceResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}

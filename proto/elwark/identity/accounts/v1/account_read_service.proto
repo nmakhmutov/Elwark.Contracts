@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package elwark.identity.accounts.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/identity/accounts/v1/models.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Accounts.V1";
+
+service AccountReadService {
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  rpc BatchGetAccounts(BatchGetAccountsRequest) returns (BatchGetAccountsResponse);
+  rpc GetAccountState(GetAccountStateRequest) returns (GetAccountStateResponse);
+  rpc GetApplicationMembership(GetApplicationMembershipRequest) returns (GetApplicationMembershipResponse);
+}
+
+message GetAccountRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message GetAccountResponse {
+  AccountSummary account = 1;
+}
+
+message BatchGetAccountsRequest {
+  repeated elwark.common.v1.AccountId account_ids = 1;
+}
+
+message BatchGetAccountsResponse {
+  repeated AccountLookupResult results = 1;
+}
+
+message GetAccountStateRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message GetAccountStateResponse {
+  AccountDeliveryState state = 1;
+}
+
+message GetApplicationMembershipRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message GetApplicationMembershipResponse {
+  MembershipSummary membership = 1;
+}

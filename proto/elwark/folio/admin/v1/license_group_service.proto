@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package elwark.folio.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/folio/admin/v1/models.proto";
+import "google/protobuf/field_mask.proto";
+
+option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
+
+service LicenseGroupService {
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
+  rpc GetGroup(GetGroupRequest) returns (GetGroupResponse);
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
+  rpc UpdateGroup(UpdateGroupRequest) returns (UpdateGroupResponse);
+  rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse);
+}
+
+message ListGroupsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional string product_id = 2;
+}
+
+message ListGroupsResponse {
+  repeated LicenseGroup items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetGroupRequest {
+  elwark.common.v1.ResourceId group_id = 1;
+}
+
+message GetGroupResponse {
+  LicenseGroup group = 1;
+}
+
+message CreateGroupRequest {
+  string product_id = 1;
+  string name = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message CreateGroupResponse {
+  LicenseGroup group = 1;
+}
+
+message UpdateGroupRequest {
+  elwark.common.v1.ResourceId group_id = 1;
+  string name = 2;
+  repeated GroupRule rules = 3;
+  google.protobuf.FieldMask fields = 4;
+  elwark.common.v1.MutationContext mutation = 5;
+}
+
+message UpdateGroupResponse {
+  LicenseGroup group = 1;
+}
+
+message DeleteGroupRequest {
+  elwark.common.v1.ResourceId group_id = 1;
+  elwark.common.v1.MutationContext mutation = 2;
+}
+
+message DeleteGroupResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}

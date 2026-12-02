@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package elwark.identity.security.v1;
+
+import "elwark/common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Security.V1";
+
+service StaffAuthorizationService {
+  rpc AuthorizeOperation(AuthorizeOperationRequest) returns (AuthorizeOperationResponse);
+}
+
+message AuthorizeOperationRequest {
+  string operator_access_token = 1;
+  string permission = 2;
+  string mutation_id = 3;
+  string operation_hash = 4;
+}
+
+message AuthorizeOperationResponse {
+  bool allowed = 1;
+  elwark.common.v1.ResourceId decision_id = 2;
+  elwark.common.v1.AccountId account_id = 3;
+  elwark.common.v1.ResourceId staff_session_id = 4;
+  int64 permissions_revision = 5;
+  google.protobuf.Timestamp decided_at = 6;
+  optional string error_code = 7;
+}

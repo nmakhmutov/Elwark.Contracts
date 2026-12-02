@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package elwark.fit.admin.v1;
+
+import "elwark/common/v1/types.proto";
+import "elwark/fit/admin/v1/models.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Fit.Admin.V1";
+
+service OperationsService {
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse);
+  rpc ListSyncJobs(ListSyncJobsRequest) returns (ListSyncJobsResponse);
+  rpc GetSyncJob(GetSyncJobRequest) returns (GetSyncJobResponse);
+  rpc RetrySyncJob(RetrySyncJobRequest) returns (RetrySyncJobResponse);
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+  rpc GetProvider(GetProviderRequest) returns (GetProviderResponse);
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse);
+}
+
+message ListConnectionsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional elwark.common.v1.AccountId account_id = 2;
+  optional string provider_id = 3;
+  optional string state = 4;
+}
+
+message ListConnectionsResponse {
+  repeated ConnectionStatus items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetConnectionRequest {
+  elwark.common.v1.ResourceId connection_id = 1;
+}
+
+message GetConnectionResponse {
+  ConnectionStatus connection = 1;
+}
+
+message ListSyncJobsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional elwark.common.v1.ResourceId connection_id = 2;
+  optional elwark.common.v1.AccountId account_id = 3;
+  optional string status = 4;
+  elwark.common.v1.LocalDate from = 5;
+  elwark.common.v1.LocalDate to = 6;
+}
+
+message ListSyncJobsResponse {
+  repeated SyncJobStatus items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message GetSyncJobRequest {
+  elwark.common.v1.ResourceId job_id = 1;
+}
+
+message GetSyncJobResponse {
+  SyncJobStatus job = 1;
+}
+
+message RetrySyncJobRequest {
+  elwark.common.v1.ResourceId job_id = 1;
+  int64 connection_revision = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message RetrySyncJobResponse {
+  SyncJobStatus job = 1;
+}
+
+message ListProvidersRequest {}
+
+message ListProvidersResponse {
+  repeated ProviderStatus providers = 1;
+}
+
+message GetProviderRequest {
+  string provider_id = 1;
+}
+
+message GetProviderResponse {
+  ProviderStatus provider = 1;
+}
+
+message ListAuditEventsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional elwark.common.v1.AccountId actor_account_id = 2;
+  google.protobuf.Timestamp from = 3;
+  google.protobuf.Timestamp to = 4;
+  optional string action = 5;
+}
+
+message ListAuditEventsResponse {
+  repeated OperationAuditEvent items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}

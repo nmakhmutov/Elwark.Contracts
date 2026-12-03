@@ -4,6 +4,8 @@
 
 Порядок оставшихся действий: [Contracts migration](docs/MIGRATION.md) и [общая оркестрация](../ELWARK-MIGRATION.md). 27 proto / 94 RPC закоммичены и запушены; тегов и опубликованного baseline нет (`VERSION` = `1.0.0`). Правки §4.1 общего файла и proto Billing вносятся задачами K1.1–K1.4 до тега.
 
+Общие криптографические правила всех сервисов (решение владельца 2026-12-03): [docs/CRYPTO-PROFILE.md](docs/CRYPTO-PROFILE.md).
+
 ## Состав
 
 - `proto/elwark/common/v1` — IDs, pagination, mutations и safe errors.

@@ -7,6 +7,16 @@ import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
 
+enum LicenseKind {
+  LICENSE_KIND_UNSPECIFIED = 0;
+  LICENSE_KIND_PAID = 1;
+  LICENSE_KIND_GIFT = 2;
+}
+enum DeviceKeyProtection {
+  DEVICE_KEY_PROTECTION_UNSPECIFIED = 0;
+  DEVICE_KEY_PROTECTION_SECURE_ENCLAVE = 1;
+  DEVICE_KEY_PROTECTION_SOFTWARE = 2;
+}
 message LicenseSummary {
   elwark.common.v1.ResourceId license_id = 1;
   elwark.common.v1.AccountId account_id = 2;
@@ -14,10 +24,11 @@ message LicenseSummary {
   int32 major_version = 4;
   int32 seats = 5;
   string status = 6;
-  string source = 7;
+  LicenseKind kind = 7;
   elwark.common.v1.ResourceId group_id = 8;
   google.protobuf.Timestamp issued_at = 9;
-  int64 revision = 10;
+  elwark.common.v1.AccountId issued_by = 10;
+  int64 revision = 11;
 }
 message FeatureOverride {
   string flag_id = 1;
@@ -25,24 +36,22 @@ message FeatureOverride {
   optional string minimum_version = 3;
   optional string maximum_version = 4;
 }
-message DeviceActivationSummary {
-  elwark.common.v1.ResourceId activation_id = 1;
-  string machine_label = 2;
+message LicenseDeviceSummary {
+  elwark.common.v1.ResourceId device_id = 1;
+  DeviceKeyProtection key_protection = 2;
   google.protobuf.Timestamp activated_at = 3;
   google.protobuf.Timestamp last_seen_at = 4;
   bool active = 5;
-}
-message ValidationSummary {
-  elwark.common.v1.ResourceId validation_id = 1;
-  google.protobuf.Timestamp occurred_at = 2;
-  string version = 3;
-  string outcome = 4;
+  string last_version = 6;
+  string last_build = 7;
+  string last_channel = 8;
+  string last_os = 9;
+  string last_architecture = 10;
 }
 message LicenseDetails {
   LicenseSummary license = 1;
   int64 activation_count = 2;
-  int64 validation_count = 3;
-  repeated FeatureOverride feature_overrides = 4;
+  repeated FeatureOverride feature_overrides = 3;
 }
 message GroupRule {
   string flag_id = 1;
@@ -58,76 +67,14 @@ message LicenseGroup {
   bool is_default = 5;
   int64 revision = 6;
 }
-message OrderSummary {
-  elwark.common.v1.ResourceId order_id = 1;
-  elwark.common.v1.AccountId account_id = 2;
-  string currency = 3;
-  int64 amount_minor = 4;
-  string status = 5;
-  string provider_id = 6;
-  optional string provider_order_id = 7;
-  elwark.common.v1.ResourceId license_id = 8;
-  google.protobuf.Timestamp created_at = 9;
-}
-message PaymentEventSummary {
-  string provider_id = 1;
-  string provider_event_id = 2;
-  elwark.common.v1.ResourceId order_id = 3;
-  string status = 4;
-  google.protobuf.Timestamp received_at = 5;
-  google.protobuf.Timestamp processed_at = 6;
-}
-message OrderDetails {
-  OrderSummary order = 1;
-  repeated PaymentEventSummary events = 2;
-  optional string quoted_item_id = 3;
-}
-message CurrencyTotal {
-  string currency = 1;
-  string status = 2;
-  int64 amount_minor = 3;
-  int64 count = 4;
-}
-message PaymentProviderSummary {
-  string provider_id = 1;
-  bool enabled = 2;
-}
-message RoutingRuleSummary {
-  elwark.common.v1.ResourceId rule_id = 1;
-  string provider_id = 2;
-  string currency = 3;
-  int32 priority = 4;
-  int32 weight = 5;
-  bool enabled = 6;
-}
 message Product {
   string product_id = 1;
   int32 current_major = 2;
-  string default_currency = 3;
-  int32 default_seats = 4;
-  int64 revision = 5;
+  int32 default_seats = 3;
+  int64 revision = 4;
 }
 message ProductPatch {
-  string default_currency = 1;
-  int32 default_seats = 2;
-}
-message ProviderPriceMapping {
-  string provider_id = 1;
-  string item_id = 2;
-}
-message Price {
-  elwark.common.v1.ResourceId price_id = 1;
-  string product_id = 2;
-  string currency = 3;
-  int64 amount_minor = 4;
-  int32 seats = 5;
-  bool active = 6;
-  repeated ProviderPriceMapping provider_mappings = 7;
-  int64 revision = 8;
-}
-message ProductDetails {
-  Product product = 1;
-  repeated Price recent_prices = 2;
+  int32 default_seats = 1;
 }
 message FeatureFlag {
   string flag_id = 1;
@@ -136,13 +83,22 @@ message FeatureFlag {
   bool paused = 4;
   optional string minimum_version = 5;
   optional string maximum_version = 6;
-  int64 revision = 7;
+  repeated string channels = 7;
+  int64 revision = 8;
 }
 message FeatureFlagPatch {
   string name = 1;
   bool paused = 2;
   optional string minimum_version = 3;
   optional string maximum_version = 4;
+  repeated string channels = 5;
+}
+message VersionStat {
+  string version = 1;
+  string channel = 2;
+  string os = 3;
+  string architecture = 4;
+  int64 check_count = 5;
 }
 message ReleaseSummary {
   elwark.common.v1.ResourceId release_id = 1;
@@ -167,30 +123,7 @@ message CleanupSummary {
   google.protobuf.Timestamp delete_after = 3;
   google.protobuf.Timestamp deleted_at = 4;
 }
-message RegistrationSummary {
-  string product_id = 1;
-  string version = 2;
-  elwark.common.v1.ResourceId release_id = 3;
-  string status = 4;
-  google.protobuf.Timestamp revoked_at = 5;
-}
 message ReleaseDetails {
   ReleaseSummary release = 1;
   repeated ArtifactSummary artifacts = 2;
-  repeated RegistrationSummary registrations = 3;
-}
-message ProductAccountSummary {
-  elwark.common.v1.AccountId account_id = 1;
-  optional string display_name = 2;
-  bool product_access = 3;
-  int64 license_count = 4;
-  int64 revision = 5;
-}
-message ProductAuditEvent {
-  elwark.common.v1.ResourceId event_id = 1;
-  elwark.common.v1.AccountId actor_account_id = 2;
-  string action = 3;
-  string resource_id = 4;
-  google.protobuf.Timestamp occurred_at = 5;
-  string trace_id = 6;
 }

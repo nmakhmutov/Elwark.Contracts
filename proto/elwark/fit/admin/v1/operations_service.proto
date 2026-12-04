@@ -4,7 +4,6 @@ package elwark.fit.admin.v1;
 
 import "elwark/common/v1/types.proto";
 import "elwark/fit/admin/v1/models.proto";
-import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Fit.Admin.V1";
 
@@ -16,7 +15,6 @@ service OperationsService {
   rpc RetrySyncJob(RetrySyncJobRequest) returns (RetrySyncJobResponse);
   rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
   rpc GetProvider(GetProviderRequest) returns (GetProviderResponse);
-  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse);
 }
 
 message ListConnectionsRequest {
@@ -87,19 +85,4 @@ message GetProviderRequest {
 
 message GetProviderResponse {
   ProviderStatus provider = 1;
-}
-
-message ListAuditEventsRequest {
-  elwark.common.v1.PageRequest page = 1;
-  optional elwark.common.v1.AccountId actor_account_id = 2;
-  google.protobuf.Timestamp from = 3;
-  google.protobuf.Timestamp to = 4;
-  optional string action = 5;
-}
-
-message ListAuditEventsResponse {
-  repeated OperationAuditEvent items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
 }

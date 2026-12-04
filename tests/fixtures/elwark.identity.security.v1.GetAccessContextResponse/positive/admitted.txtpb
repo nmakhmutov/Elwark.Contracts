@@ -1,0 +1,7 @@
+admitted: true
+account_id { value: "9007199254740993" }
+staff_session_id { value: "019b0000-0000-7000-8000-000000000005" }
+user_verified: true
+user_verified_at { seconds: 1795910400 nanos: 123456000 }
+session_expires_at { seconds: 1795914000 }
+decided_at { seconds: 1795910460 }

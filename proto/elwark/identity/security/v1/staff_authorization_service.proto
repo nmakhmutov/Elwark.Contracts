@@ -8,22 +8,20 @@ import "google/protobuf/timestamp.proto";
 option csharp_namespace = "Elwark.Contracts.Identity.Security.V1";
 
 service StaffAuthorizationService {
-  rpc AuthorizeOperation(AuthorizeOperationRequest) returns (AuthorizeOperationResponse);
+  rpc GetAccessContext(GetAccessContextRequest) returns (GetAccessContextResponse);
 }
 
-message AuthorizeOperationRequest {
+message GetAccessContextRequest {
   string operator_access_token = 1;
-  string permission = 2;
-  string mutation_id = 3;
-  string operation_hash = 4;
 }
 
-message AuthorizeOperationResponse {
-  bool allowed = 1;
-  elwark.common.v1.ResourceId decision_id = 2;
-  elwark.common.v1.AccountId account_id = 3;
-  elwark.common.v1.ResourceId staff_session_id = 4;
-  int64 permissions_revision = 5;
-  google.protobuf.Timestamp decided_at = 6;
-  optional string error_code = 7;
+message GetAccessContextResponse {
+  bool admitted = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  elwark.common.v1.ResourceId staff_session_id = 3;
+  bool user_verified = 4;
+  google.protobuf.Timestamp user_verified_at = 5;
+  google.protobuf.Timestamp session_expires_at = 6;
+  google.protobuf.Timestamp decided_at = 7;
+  optional string error_code = 8;
 }

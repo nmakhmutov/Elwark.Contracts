@@ -26,13 +26,13 @@ class BreakingGateTests(unittest.TestCase):
 
             schema = fixture / "proto/elwark/identity/messaging/v1/messaging_service.proto"
             original = schema.read_text()
-            mutated = original.replace("string source_message_id = 2;", "int64 source_message_id = 2;", 1)
-            self.assertNotEqual(mutated, original, "Fixture must change the existing source-message wire type")
+            mutated = original.replace("string idempotency_key = 2;", "int64 idempotency_key = 2;", 1)
+            self.assertNotEqual(mutated, original, "Fixture must change the existing idempotency-key wire type")
             schema.write_text(mutated)
             broken = subprocess.run([BUF, "breaking", "--against", str(baseline)], cwd=fixture,
                                     capture_output=True, text=True, timeout=60)
             self.assertNotEqual(broken.returncode, 0)
-            self.assertIn("source_message_id", broken.stdout + broken.stderr)
+            self.assertIn("idempotency_key", broken.stdout + broken.stderr)
 
 
 if __name__ == "__main__":

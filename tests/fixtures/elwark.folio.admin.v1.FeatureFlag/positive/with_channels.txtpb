@@ -1,0 +1,8 @@
+flag_id: "bulk-export"
+product_id: "folio"
+name: "Bulk export"
+paused: false
+minimum_version: "1.4.0"
+channels: "stable"
+channels: "beta"
+revision: 2

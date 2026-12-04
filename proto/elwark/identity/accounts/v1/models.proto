@@ -31,9 +31,3 @@ message AccountDeliveryState {
   int64 revision = 3;
   repeated string available_channels = 4;
 }
-message MembershipSummary {
-  elwark.common.v1.AccountId account_id = 1;
-  string application_id = 2;
-  bool active = 3;
-  int64 revision = 4;
-}

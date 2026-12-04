@@ -1,0 +1,8 @@
+message_id { value: "019b0000-0000-7000-8000-000000000003" }
+account_id { value: "9007199254740993" }
+application_id: "folio"
+channel_code: "email"
+status: MESSAGE_STATUS_PENDING
+attempts: 2
+created_at { seconds: 1795910400 }
+scheduled_at { seconds: 1795910460 }

@@ -1,0 +1,6 @@
+account_id { value: "9007199254740993" }
+idempotency_key: "folio/fixture/3"
+email {
+  subject: "Folio license"
+  text: "Your license is ready."
+}

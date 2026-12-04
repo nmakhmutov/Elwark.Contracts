@@ -1,0 +1,4 @@
+account_id { value: "9007199254740993" }
+idempotency_key: "folio/fixture/7"
+channel_code: "sms"
+scheduled_at { seconds: 1795910400 }

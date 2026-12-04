@@ -1,0 +1,7 @@
+license_id { value: "019b0000-0000-7000-8000-000000000008" }
+account_id { value: "9007199254740993" }
+product_id: "folio"
+major_version: 1
+seats: 2
+status: "active"
+source: "gift"

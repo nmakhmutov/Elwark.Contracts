@@ -11,15 +11,13 @@ if (args[0] == "write")
     var request = new EnqueueMessageRequest
     {
         AccountId = new AccountId { Value = "9007199254740993" },
-        SourceMessageId = "019b0000-0000-7000-8000-000000000001",
         IdempotencyKey = "folio/fixture/1",
-        SourceOccurredAt = new Timestamp { Seconds = 1795910400, Nanos = 123456000 },
-        ChannelCode = "sms",
-        FolioLicenseIssued = new FolioLicenseIssuedV1
+        ScheduledAt = new Timestamp { Seconds = 1795910400, Nanos = 123456000 },
+        Email = new EmailContent
         {
-            LicenseId = new ResourceId { Value = "019b0000-0000-7000-8000-000000000002" },
-            ProductName = "Folio",
-            MajorVersion = 1
+            Subject = "Folio license",
+            Text = "Your license is ready.",
+            Html = "<p>Your license is ready.</p>"
         }
     };
     File.WriteAllBytes(args[1], request.ToByteArray());
@@ -27,10 +25,12 @@ if (args[0] == "write")
 else if (args[0] == "verify")
 {
     var request = EnqueueMessageRequest.Parser.ParseFrom(File.ReadAllBytes(args[1]));
-    if (request.AccountId.Value != "9007199254740993" || request.ChannelCode != "sms" ||
-        !request.HasChannelCode || request.SourceOccurredAt.Nanos != 123456000 ||
-        request.PayloadCase != EnqueueMessageRequest.PayloadOneofCase.FolioLicenseIssued ||
-        request.FolioLicenseIssued.ProductName != "Folio" || request.FolioLicenseIssued.MajorVersion != 1)
+    if (request.AccountId.Value != "9007199254740993" || request.IdempotencyKey != "folio/fixture/1" ||
+        request.ScheduledAt is null || request.ScheduledAt.Seconds != 1795910400 ||
+        request.ScheduledAt.Nanos != 123456000 ||
+        request.ContentCase != EnqueueMessageRequest.ContentOneofCase.Email ||
+        request.Email.Subject != "Folio license" || request.Email.Text != "Your license is ready." ||
+        !request.Email.HasHtml || request.Email.Html != "<p>Your license is ready.</p>")
         throw new InvalidDataException("Cross-language semantic contract mismatch.");
 }
 else

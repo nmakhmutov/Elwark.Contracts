@@ -1,0 +1,4 @@
+account_id { value: "9007199254740993" }
+idempotency_key: "folio/fixture/9"
+scheduled_at { seconds: 1795910400 }
+folio_license_issued { product_name: "Folio" major_version: 1 }

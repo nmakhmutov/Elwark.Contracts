@@ -18,12 +18,13 @@ service AccountAdminService {
   rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
   rpc ListExternalIdentities(ListExternalIdentitiesRequest) returns (ListExternalIdentitiesResponse);
   rpc UnlinkExternalIdentity(UnlinkExternalIdentityRequest) returns (UnlinkExternalIdentityResponse);
+  rpc GetAccountRoles(GetAccountRolesRequest) returns (GetAccountRolesResponse);
+  rpc ReplaceAccountRoles(ReplaceAccountRolesRequest) returns (ReplaceAccountRolesResponse);
 }
 
 message ListAccountsRequest {
   elwark.common.v1.PageRequest page = 1;
-  optional string application_id = 2;
-  optional string state = 3;
+  optional string state = 2;
 }
 
 message ListAccountsResponse {
@@ -100,4 +101,22 @@ message UnlinkExternalIdentityRequest {
 
 message UnlinkExternalIdentityResponse {
   elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message GetAccountRolesRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message GetAccountRolesResponse {
+  AccountRoles roles = 1;
+}
+
+message ReplaceAccountRolesRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  repeated string roles = 2;
+  elwark.common.v1.MutationContext mutation = 3;
+}
+
+message ReplaceAccountRolesResponse {
+  AccountRoles roles = 1;
 }

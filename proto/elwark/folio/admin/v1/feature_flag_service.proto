@@ -42,7 +42,8 @@ message CreateFlagRequest {
   string name = 3;
   optional string minimum_version = 4;
   optional string maximum_version = 5;
-  elwark.common.v1.MutationContext mutation = 6;
+  repeated string channels = 6;
+  elwark.common.v1.MutationContext mutation = 7;
 }
 
 message CreateFlagResponse {

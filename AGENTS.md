@@ -12,23 +12,25 @@ boundary of the requested step.
 ## Layout
 
 - `proto/elwark/<service>/.../v1/` - schemas: `common`, `identity/{accounts,admin,events,messaging,security}`,
-  `communication`, `folio/admin`, `fit/admin`; `billing/{v1,events/v1,admin/v1}` is added by task K1.4. Package matches
+  `folio/admin`, `fit/admin`; `billing/{v1,events/v1,admin/v1}` is added by task K1.4. Package matches
   the directory; `.v1` is the protocol major.
 - `docs/RPC.md` - generated catalog; never edit by hand, regenerate with `tools/generate_catalog.py`.
 - `tools/verify.py`, `tools/generate_catalog.py`, `tools/check_updates.py` - the only existing tools.
-- `tests/test_breaking_gate.py`, `tests/test_updates.py` - Python `unittest`; `tests/smoke/dotnet`,
-  `tests/smoke/rust` - generated-code smoke projects.
-- `buf.yaml` (lint STANDARD, breaking FILE), `toolchain.lock.json` (pinned Buf, SDK, Rust, packages), `VERSION`,
+- `tests/test_breaking_gate.py`, `tests/test_fixtures.py` (with `tests/fixtures/`), `tests/test_updates.py` - Python `unittest`; `tests/smoke/dotnet`,
+  `tests/smoke/rust` - generated-code smoke projects (the Rust one is removed by the M01 item in `docs/MIGRATION.md`, K1.2).
+- `buf.yaml` (lint STANDARD, breaking FILE), `toolchain.lock.json` (pinned Buf, SDK, packages; still Rust until the M01 item removes it), `VERSION`,
   `CHANGELOG.md`, `CODEOWNERS`, `.github/workflows/contracts.yml`, `examples/consumer-dependabot.yml`.
 
-Target toolchain: .NET 11 (SDK 11.0.100) and Rust 1.100. `toolchain.lock.json`, the workflow and the .NET smoke still
-point to SDK 10.0.201 / net10.0 until task K1.2.
+Target toolchain: .NET 11 (SDK 11.0.100) only; no Rust (the Folio server is .NET 11, owner decision 2026-12-04).
+`toolchain.lock.json`, the workflow and the .NET smoke still point to SDK 10.0.201 / net10.0 until task K1.2, and the
+Rust smoke (`tests/smoke/rust`, Rust in `toolchain.lock.json`, `tools/verify.py`, the workflow) exists until the M01 item
+that removes it is done.
 
 ## Commands
 
 All commands run with a timeout; Buf must match the version in `toolchain.lock.json`.
 
-Buf 1.75.0 and Rust 1.100.0 are **not installed on this machine now**; install them before any command below.
+Buf 1.75.0 (and, only until the Rust smoke is removed, Rust 1.100.0) is **not installed on this machine now**; install it before any command below.
 `<buf>` stands for the path printed by `command -v buf`.
 
 ```sh
@@ -38,7 +40,7 @@ buf --version
 
 Homebrew installs the latest Buf; if `buf --version` is not `1.75.0`, download the 1.75.0 release binary for the
 platform from the `bufbuild/buf` GitHub releases page, verify its checksum from the release's `sha256.txt`, and put it
-on `PATH`. Rust is installed through rustup:
+on `PATH`. Until the Rust smoke is removed, Rust is installed through rustup:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.100.0
@@ -84,7 +86,7 @@ build against a branch or `update --remote`.
 
 ## Rules for code and tests here
 
-- Tooling is Python and the smoke projects are .NET/Rust: follow the existing style of each. Test names in Python follow
+- Tooling is Python and the smoke projects are .NET (and Rust until it is removed): follow the existing style of each. Test names in Python follow
   the current `test_*` convention; .NET `Method_Scenario_ExpectedBehavior` applies only if a .NET test project is added.
 - Proto files are formatted by `buf format`; no comments are added to files you write or change.
 

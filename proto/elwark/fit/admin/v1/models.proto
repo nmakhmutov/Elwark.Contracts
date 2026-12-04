@@ -34,11 +34,3 @@ message ProviderStatus {
   repeated string capabilities = 3;
   string service_state = 4;
 }
-message OperationAuditEvent {
-  elwark.common.v1.ResourceId event_id = 1;
-  elwark.common.v1.AccountId actor_account_id = 2;
-  string action = 3;
-  string resource_id = 4;
-  google.protobuf.Timestamp occurred_at = 5;
-  string trace_id = 6;
-}

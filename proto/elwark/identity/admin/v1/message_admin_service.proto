@@ -4,22 +4,20 @@ package elwark.identity.admin.v1;
 
 import "elwark/common/v1/types.proto";
 import "elwark/identity/admin/v1/models.proto";
+import "elwark/identity/messaging/v1/messaging_service.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
 
 service MessageAdminService {
   rpc ListMessageRequests(ListMessageRequestsRequest) returns (ListMessageRequestsResponse);
   rpc GetMessageRequest(GetMessageRequestRequest) returns (GetMessageRequestResponse);
-  rpc RetryMessageRequest(RetryMessageRequestRequest) returns (RetryMessageRequestResponse);
-  rpc CancelMessageRequest(CancelMessageRequestRequest) returns (CancelMessageRequestResponse);
-  rpc RequestMessageReconciliation(RequestMessageReconciliationRequest) returns (RequestMessageReconciliationResponse);
 }
 
 message ListMessageRequestsRequest {
   elwark.common.v1.PageRequest page = 1;
   optional string application_id = 2;
   optional elwark.common.v1.AccountId account_id = 3;
-  optional string status = 4;
+  optional elwark.identity.messaging.v1.MessageStatus status = 4;
 }
 
 message ListMessageRequestsResponse {
@@ -35,31 +33,4 @@ message GetMessageRequestRequest {
 
 message GetMessageRequestResponse {
   MessageRequestSummary message = 1;
-}
-
-message RetryMessageRequestRequest {
-  elwark.common.v1.ResourceId message_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
-}
-
-message RetryMessageRequestResponse {
-  MessageRequestSummary message = 1;
-}
-
-message CancelMessageRequestRequest {
-  elwark.common.v1.ResourceId message_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
-}
-
-message CancelMessageRequestResponse {
-  MessageRequestSummary message = 1;
-}
-
-message RequestMessageReconciliationRequest {
-  elwark.common.v1.ResourceId message_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
-}
-
-message RequestMessageReconciliationResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
 }

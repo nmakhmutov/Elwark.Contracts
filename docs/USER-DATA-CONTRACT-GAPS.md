@@ -2,7 +2,7 @@
 
 30 ноября 2026 года. [Общий design пользовательских границ](../../Elwark.Identity/docs/superpowers/specs/2026-11-29-user-account-data-boundaries-design.md), [lifecycle/admission design](../../Elwark.Identity/docs/superpowers/specs/2026-11-29-account-lifecycle-and-admission-design.md), [оркестрация](../../ELWARK-MIGRATION.md), [Contracts rollout](MIGRATION.md).
 
-**Текущее состояние:** схемы после K1.1 — 21 proto / 62 RPC, тегов нет (`VERSION` = `1.0.0`). Таблица ниже — сверка правок схем, выполненных задачей K1.1 из [MIGRATION](MIGRATION.md); [общий документ взаимодействия](RPC.md) обновляется вручную вместе со схемами. Наличие proto не подтверждает runtime implementation. Целевые .NET hosts потребителей — net11.0, SDK 11.0.100.
+**Текущее состояние.** Серверный срез K1.1 содержал 21 proto и 62 RPC. С подготовленными локально схемами Billing текущий каталог содержит 25 proto и 80 RPC. Тега пока нет (`VERSION` = `1.0.0`). [Каталог RPC](RPC.md) обновляется вручную и сверяется со схемами. Реализации проверяются в репозиториях потребителей.
 
 ## 1. Владельцы и browser self API
 

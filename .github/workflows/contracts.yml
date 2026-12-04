@@ -23,11 +23,5 @@ jobs:
         run: timeout 120 buf format --diff --exit-code
       - name: Lint
         run: timeout 120 buf lint
-      - name: Breaking
-        run: |
-          tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
-          if [ -z "$tag" ]; then
-            echo "No release tag yet: breaking check skipped."
-            exit 0
-          fi
-          timeout 120 buf breaking --against ".git#tag=${tag}"
+      - name: Build
+        run: timeout 120 buf build

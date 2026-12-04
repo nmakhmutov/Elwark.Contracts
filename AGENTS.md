@@ -1,8 +1,9 @@
 # Elwark Contracts
 
+**Форматы:** обязательна [общая политика v1](../AGENTS.md#собственные-форматы-до-выпуска); локальные правила не могут её отменить.
+
 The single source of truth for internal gRPC contracts of Elwark: Identity, Folio, Fit and (planned) Billing. The
-repository holds only the `.proto` schemas and the shared communication document `docs/RPC.md`, plus a minimal schema
-check (`buf.yaml` and one CI job). No runtime, no tests, no generators, no secrets, no business logic.
+repository holds `.proto` schemas, the manually maintained RPC catalog `docs/RPC.md` and a schema-only Buf CI job.
 
 Read before any work: [../ELWARK-MIGRATION.md](../ELWARK-MIGRATION.md) (sections 2.4, 4.1 and step M01; it wins over
 any local document), then [docs/MIGRATION.md](docs/MIGRATION.md) (tasks K0-K3) and [README.md](README.md). Docs are
@@ -12,39 +13,36 @@ boundary of the requested step.
 ## Layout
 
 - `proto/elwark/<service>/.../v1/` - schemas: `common`, `identity/{accounts,admin,events,messaging,security}`,
-  `folio/admin`, `fit/admin`; `billing/{v1,events/v1,admin/v1}` is added by task K1.4. Package matches
+  `folio/admin`, `fit/admin`; `billing/{v1,events/v1,admin/v1}` is prepared locally for K1.4. Package matches
   the directory; `.v1` is the protocol major.
-- `docs/RPC.md` - the shared communication document, maintained by hand; it must match `proto/` exactly.
+- `docs/RPC.md` - the RPC catalog, maintained by hand and checked against `proto/` or the Buf descriptor.
 - `buf.yaml` (lint STANDARD, breaking FILE), `VERSION`, `CHANGELOG.md`, `CODEOWNERS`,
-  `.github/workflows/contracts.yml` (one job: `buf format`, `buf lint`, `buf breaking`).
+  `.github/workflows/contracts.yml` (one job: `buf format`, `buf lint`, `buf build`).
 
-There are no tests, fixtures, smoke projects, generators or toolchain files here. Consumers generate code in their own
-repositories (.NET 11, Grpc.Tools) and test interaction on test stands.
+Consumers generate code in their own repositories (.NET 11, Grpc.Tools) and test interaction on test stands.
 
 ## Commands
 
-All commands run with a timeout. Buf must be 1.75.0 (the version pinned in the workflow); it is **not installed on this
-machine now**, so the owner runs the checks elsewhere or installs it first.
+All commands run with a timeout. Use Buf 1.75.0, the version pinned in the workflow.
 
 ```sh
 brew install bufbuild/buf/buf
 buf --version
 timeout 120 buf format --diff --exit-code
 timeout 120 buf lint
-timeout 120 buf breaking --against '.git#tag=<latest v* tag>'
+timeout 120 buf build
 ```
 
-`buf breaking` is skipped while no release tag exists. After the first tag, `--against` is the previous release tag.
+`buf breaking` is not a CI gate under the owner v1 policy. Only an explicit owner decision can re-enable it; tags do not do so.
 
 ## Schema change rule
 
 Schema change -> review by the owner -> release (tag) -> consumer pin PR. Consumers never copy proto files and never
 build against a branch or `update --remote`.
 
-- Every change keeps wire compatibility after the first tag: no tag or enum value reuse, removed fields get `reserved`,
-  incompatible semantics go to a new `.vN` package with server-first rollout. Zero enum values are `UNSPECIFIED`.
+- Changes update the current `.v1` in place; compatibility-only packages and dual support are not required. Coordinate producer and consumer semantics. Zero enum values are `UNSPECIFIED`.
 - A PR contains the schema diff, a semantic changelog entry (limits, permission mapping, deadlines, errors) and the
-  hand-updated `docs/RPC.md` in the same change. Buf does not check permissions, TTLs or semantics: they go into the
+  updated `docs/RPC.md` in the same change. Buf does not check permissions, TTLs or semantics: they go into the
   review notes.
 - AccountId on the wire is a decimal string (`elwark.common.v1.AccountId`), never a JSON/JavaScript number. No emails,
   addresses, tokens or raw provider payloads in schemas.
@@ -52,7 +50,7 @@ build against a branch or `update --remote`.
 ## Release procedure
 
 1. Changes merged after review; `VERSION` equals the tag to publish (`vX.Y.Z`).
-2. `buf format`, `buf lint`, `buf breaking` pass; CI is green on the commit.
+2. `buf format`, `buf lint` and `buf build` pass; CI is green on the commit.
 3. The agent prepares the release (version bump, changelog, exact tag and push commands) and stops. The owner creates
    and pushes the tag `vX.Y.Z`; the agent never tags or pushes. Tags are never moved or reused; the owner protects them
    in hosting.

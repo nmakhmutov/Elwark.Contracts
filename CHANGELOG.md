@@ -1,8 +1,54 @@
 # Changelog
 
+## 2026-12-04 — AccountRead перед первым выпуском
+
+- По решению владельца из `AccountSummary` удалено `revision = 7`, из `AccountDeliveryState` — `revision = 3`. В обоих сообщениях зарезервированы имя и номер удалённого поля. `available_channels` использует номер 4.
+- `GetAccount` и `GetAccountState` читают текущее состояние за 2 с, `BatchGetAccounts` — за 3 с. Batch принимает 0–100 канонических десятичных ID, сохраняет их порядок и повторы, а для отсутствующего аккаунта возвращает ID без `account`. Одиночный запрос отсутствующего аккаунта возвращает `NOT_FOUND`.
+- Доступ даёт текущая регистрация Folio/Fit с `client_credentials`, audience `identity-accounts`, scope `identity.accounts.read` и правом на метод. Коды каналов требуют отдельного права. Профиль удалённого аккаунта скрыт, каналы выдаются только активному аккаунту с подтверждённым основным контактом. Подробности и безопасные ошибки описаны в [семантике AccountRead](docs/implementation/rpc-semantics.md#accountread-перед-первым-выпуском).
+
+## 2026-12-03 — роли администраторов
+
+- Управляющая роль Fit называется `fit.admin`. Серверные операции `GetAccountRoles` и `ReplaceAccountRoles` используют это имя, как и claim `role`. Она даёт чтение операций Fit, повтор синхронизации и доступ к аудиту Fit в Backoffice. `fit.viewer` сохраняет чтение операций Fit. [Решение владельца](../Elwark.Folio/docs/product/07-owner-decisions.md#admin-role-names).
+
+## K1.4 — Billing
+
+Добавлены checkout, чеки, события покупки и административные предложения, цены, маршруты и возвраты. Решения L0 о провайдере, странах, финансовом хранении и источнике чеков остаются открытыми.
+
+Checkout, Receipts и доставка событий используют машинную авторизацию. Аудитория Checkout и Receipts — `billing`, аудитория доставки — `folio` или `fit` для соответствующего продукта. Folio использует scope `billing.checkout`; Fit — тот же scope только после отдельного решения L7. Identity использует `billing.receipts.read`; Billing при доставке продукту использует `billing.events.deliver` с аудиторией соответствующего продукта. Backoffice.Server вызывает Operations с делегированным токеном для `billing.admin` со scope `billing.admin.api`. Чтение разрешено ролям `billing.admin` и `billing.viewer`, изменение — только `billing.admin`. Сервер проверяет эти claims и привязку к продукту; вызывающий продукт проверяет принадлежность аккаунта. Identity проверяет пользователя до запроса чека, Billing возвращает только чек запрошенного AccountId; чужой идентификатор даёт `NOT_FOUND`.
+
+Read deadline 2 с, event 3 с, mutation 5 с. `DEADLINE_EXCEEDED` или `UNAVAILABLE` не доказывают отсутствие изменения. Некорректные поля, отсутствие обязательного message/oneof, неизвестная причина возврата и несовпадение типа события с oneof дают `INVALID_ARGUMENT`; неавторизованные запросы — `UNAUTHENTICATED` или `PERMISSION_DENIED`. Состояние, несовместимое с операцией, даёт `FAILED_PRECONDITION`. Неподдерживаемое значение никогда не означает успех.
+
+AccountId — положительная десятичная строка bigint; ResourceId — canonical lowercase UUID. SKU и product непусты, не длиннее 128 символов; ключ идемпотентности непустой, до 128 символов и ограничен caller. Атрибутов не более 32, ключ до 64 и значение до 256 символов, ключи уникальны. Amount — неотрицательное целое число в минимальных единицах валюты; currency — три заглавные буквы ISO 4217, country при наличии — две заглавные буквы ISO 3166-1 alpha-2. Доступные валюты и страны, как и выбор цен по стране или валюте, остаются решением L0. Пагинация: page ≥ 1, page_size 0 означает 25, максимум 100, query до 200 символов. URL возврата — абсолютный HTTPS до 2048 символов и должен соответствовать разрешённым адресам продукта; значения URL не логируются.
+
+Ключ CreateCheckout ограничен caller; первая принятая запись связывает key с AccountId, SKU и return_url. В течение 15 минут повтор с той же тройкой возвращает ту же сессию; изменение любого из этих полей даёт `ALREADY_EXISTS` без раскрытия первой сессии. После окна может быть создана новая сессия. Цена и атрибуты фиксируются на момент создания, активность предложения и маршрут проверяются сервером. В истёкшей сессии URL отсутствует. GetCheckout требует AccountId и не подтверждает оплату. Административные предложения содержат product, active и revision; цены содержат optional country, revision и привязки provider/item с приоритетом; оба фильтра должны совпадать с одной привязкой. Замена активной цены и её привязок атомарна и не разрывает маршрут; удаление используемой историческим заказом цены запрещено. Маршрут проверяет включение провайдера и поддержку валюты. Полная пагинированная выдача заказов позволяет Backoffice считать суммы по валютам и статусам; карточка заказа содержит исходную котировку, атрибуты, цену и привязку провайдера. Set создаёт или заменяет запись, Delete удаляет конфигурацию при допустимом состоянии; исторические заказы и зафиксированные цены не изменяются. MutationContext обязателен. Провайдеры и маршруты не содержат секретов; включение fake в production запрещено. Финансовое хранение, источник чеков и настоящий провайдер не определяются этой схемой.
+
+Event envelope требует `occurred_at` с presence и UTC Timestamp, непустой event_type и ровно один известный oneof: `elwark.billing.purchase.completed.v1` или `elwark.billing.purchase.reversed.v1` соответственно. Event ID и order ID обязательны. Completed несёт AccountId, SKU, атрибуты и сумму из заказа; reversed несёт order ID и причину refund/chargeback, даже если checkout отсутствует. Продукт дедуплицирует event_id и выдачу по order_id, учитывает reversal до выдачи и возвращает тот же event_id в ACK только после устойчивого коммита. Billing повторяет до ACK; отсутствие ACK не доказывает отсутствие применения. Ошибочное событие не занимает event_id.
+
+### Сценарии приёмки L2, L3 и L6
+
+- Повтор caller/key с другим AccountId, SKU или return_url: `ALREADY_EXISTS`, исходный checkout и URL не раскрываются.
+- Удаление цены, связанной с историческим заказом: `FAILED_PRECONDITION`, заказ и котировка сохраняются. Отключённый провайдер, неподдерживаемая валюта или недопустимый приоритет не создают активный маршрут.
+- Reversed до Completed: reversal надёжно фиксируется до ACK; последующий Completed не выдаёт доступ. Повтор event_id подтверждается без повторного действия.
+- Отсутствующий event oneof, неизвестная причина и несовпадающий event_type: `INVALID_ARGUMENT`, event_id не резервируется и ACK не выдаётся.
+
+### Административная авторизация и границы выдачи
+
+Backoffice.Server обменивает токен сотрудника в Identity по RFC 8693 и передаёт делегированный токен в `authorization`. Billing проверяет подпись, срок, audience `billing.admin`, scope, роли и условия допуска сотрудника. `sub` идентифицирует оператора, `act` — клиента Backoffice.Server. Токен не записывается в журнал и не передаётся в теле запроса или ответа. Каждая admin-запись, включая RefundOrder, SetOffer, DeleteOffer, SetPrice, DeletePrice и SetProvider, требует свежего UV не старше двух минут после предметных блокировок.
+
+Включение fake через SetProvider запрещено во всех окружениях: fake включается только конфигурацией Development/staging; в production запуск с включённым fake запрещён. У цены не более 32 уникальных привязок ProviderBinding, у Provider не более 32 уникальных валют. Optional provider_order_id — безопасный идентификатор транзакции провайдера до 256 символов, без токенов, секретов и raw payload; он отсутствует, когда неизвестен.
+
+ListOffers возвращает страницы и `has_more`, без скрытого усечения полной выдачи. ListPrices допускает отсутствие SKU и optional active; `active=false` отличается от отсутствующего фильтра. При двух фильтрах provider_code и provider_item оба относятся к одной привязке.
+
+- Просроченный UV либо отсутствующий или невалидный делегированный токен при RefundOrder или другой admin-записи: отказ без изменения состояния; машинные claims сами по себе не разрешают действие.
+- Попытка SetProvider включить fake в любом окружении: `FAILED_PRECONDITION`, настройка не меняется.
+
+### Ручная разблокировка Identity
+
+`BlockAccountRequest` и `AdminAccount` резервируют прежнее имя `blocked_until` и номера 2 и 12 соответственно. Разблокировка выполняется вручную через `UnblockAccount`.
+
 ## Не выпущено: K1.1 — правки схем по §4.1 общего файла
 
-27 proto / 94 RPC черновика превращены в 21 proto / 62 RPC. `VERSION` не менялся (выпуск — K1.5). Тегов нет, поэтому wire-совместимость с черновиком не требовалась: удалённые поля и RPC убраны без `reserved`, номера полей переупорядочены компактно. `docs/RPC.md` переписан вручную по текущим proto (62 RPC). Buf на машине разработки не запускался: `buf format`, `buf lint` и `buf build` проверяет владелец.
+Срез M00 содержал 27 proto и 94 RPC. Серверный срез K1.1 содержал 21 proto и 62 RPC. После сохранения подготовительных схем Billing каталог включает 25 proto и 80 RPC. `VERSION` остаётся `1.0.0`, опубликованного тега нет. Серверная правка перенумеровала часть полей неопубликованного черновика. Совместимые локальные правки AccountRead и ручной разблокировки сохранили свои зарезервированные номера и имена. Каталог обновляется вручную и сверяется с дескриптором.
 
 ### Удалено
 
@@ -23,7 +69,7 @@
 - `StaffAuthorizationService.GetAccessContext`: пустой запрос (личность — из делегированного токена в `authorization`), ответ — только допуск Identity, сессия и UV; без product permissions и ролей.
 - `elwark.folio.admin.v1` под задачу 07: `LicenseKind` (`PAID`, `GIFT`), `issued_by`, `LicenseService.ListLicenseDevices` (устройства лицензии с последней версией, сборкой, каналом, ОС и архитектурой), `PreviewFeatureAccess` по `version` и `channel`, `FeatureFlag.channels`, `Product` без валюты (`default_seats`), `OverviewService.GetOverview` с `VersionStat` и окном `from`/`to`, `ReleaseDetails` без регистраций; статусы лицензии, релиза и очистки — enum (`LicenseStatus`, `ReleaseStatus`, `CleanupStatus`); `EffectiveFeature` с `EffectiveFeatureSource` вместо `FeatureOverride` в `PreviewFeatureAccessResponse`.
 - `MessageAdminService` и `IdentityOperationsService` оставлены только для чтения очереди, воркеров и клиентов; `MessageRequestSummary` получил `scheduled_at`, `processed_at` и `MessageStatus`.
-- Репозиторий сведён к контрактам и общему документу взаимодействия (решение владельца 2026-12-04): удалены `tests/` (smoke, Python-тесты, fixtures), `tools/`, `toolchain.lock.json`, `examples/`; `.github/workflows/contracts.yml` — один job с `buf format`, `buf lint`, `buf breaking`; `docs/RPC.md` ведётся вручную.
+- Серверный workflow содержит проверки `buf format`, `buf lint` и `buf breaking` против тега.
 
 ### Semantic notes: сообщения
 
@@ -52,7 +98,7 @@
 
 Решение владельца 2026-12-04 (token exchange, RFC 8693, master §2.3): Backoffice.Server обменивает access-токен сотрудника в Identity на короткоживущий делегированный токен с audience конкретного admin-API: `sub` — AccountId оператора, `act` — клиент Backoffice.Server, claim ролей `role`. Токен передаётся в metadata `authorization` каждого admin gRPC-вызова; набор metadata остаётся `authorization`, `traceparent`, `x-request-id`. Сервис проверяет подпись и audience, берёт `sub` как actor (например `issued_by`) и роли из токена. Actor из полей запроса и произвольных заголовков не принимается, токенов в схемах нет; сырой токен сотрудника не пересылается.
 
-- Allowlist `accounts.roles`: `identity.owner`, `identity.admin`, `folio.admin`, `folio.viewer`, `fit.operator`, `fit.viewer`, `billing.admin`, `billing.viewer`. Проверка Identity в той же транзакции: неизвестная роль, дубликат или пустая строка — `INVALID_ARGUMENT`; не более 8 ролей; порядок не значим.
+- Allowlist `accounts.roles`: `identity.owner`, `identity.admin`, `folio.admin`, `folio.viewer`, `fit.admin`, `fit.viewer`, `billing.admin`, `billing.viewer`. Проверка Identity в той же транзакции: неизвестная роль, дубликат или пустая строка — `INVALID_ARGUMENT`; не более 8 ролей; порядок не значим.
 - `ReplaceAccountRoles` заменяет весь массив (пустой снимает все роли) и возвращает `AccountRoles` с новым `revision`. Требуется роль `identity.owner` в делегированном токене, иначе `PERMISSION_DENIED`; свежий UV (step-up), `mutation_id`, `reason`; расхождение `expected_revision` — `ABORTED`; снятие `identity.owner` с последнего владельца — `FAILED_PRECONDITION`. Отдельного события изменения ролей нет.
 - Роли в токене — многозначный claim `role` (OpenIddict `Claims.Role`). `AccountReadService` роли не отдаёт.
 - `GetAccessContext`: запрос пустой; личность берётся из делегированного токена (audience `identity-staff`, `sub`, `sid`) в `authorization`. Backoffice.Server вызывает метод на каждом защищённом запросе, кеш допуска не допускается; deadline 2 с. `admitted = true`, если аккаунт активен, есть хотя бы одна роль из allowlist, есть staff session (не recovery-only), UV подтверждён. `user_verified_at` — время последнего UV passkey; вызывающий сам сравнивает его с окном step-up (2 минуты) перед опасной записью. Роли и product permissions в ответе нет.
@@ -119,7 +165,7 @@ Folio проверяет делегированный токен: audience `foli
 - Статусы — enum: `LicenseStatus` (`ACTIVE`, `REVOKED`), `ReleaseStatus` (`PUBLISHED`, `WITHDRAWN`), `CleanupStatus` (`PENDING`, `DELETED`, `FAILED`); явное `UNSPECIFIED` в фильтре — `INVALID_ARGUMENT`, отсутствие поля — без фильтра. `PreviewFeatureAccess` возвращает `EffectiveFeature` (`flag_id`, `enabled`, `source`: `DEFAULT`, `GROUP`, `OVERRIDE`).
 - `GetOverview`: `from`/`to` — окно статистики проверок обновлений (включительно, UTC-дни); без окна — последние 30 суток; максимум 90 суток, иначе `INVALID_ARGUMENT`.
 - Ошибки: `ABORTED` при расхождении `expected_revision`; `FAILED_PRECONDITION` при удалении группы по умолчанию или группы с лицензиями; `NOT_FOUND`; `PERMISSION_DENIED`.
-- Fit: делегированный токен с audience `fit-admin`; чтение (`ListConnections`, `GetConnection`, `ListSyncJobs`, `GetSyncJob`, `ListProviders`, `GetProvider`) — scope `fit.admin.read`, роль `fit.viewer` или `fit.operator`; `RetrySyncJob` — scope `fit.admin.write`, роль `fit.operator`, с проверкой `connection_revision`.
+- Fit: делегированный токен с audience `fit-admin`; чтение (`ListConnections`, `GetConnection`, `ListSyncJobs`, `GetSyncJob`, `ListProviders`, `GetProvider`) — scope `fit.admin.read`, роль `fit.viewer` или `fit.admin`; `RetrySyncJob` — scope `fit.admin.write`, роль `fit.admin`, с проверкой `connection_revision`.
 
 ### Решения владельца 2026-12-04 (приняты все предложения K1.1)
 

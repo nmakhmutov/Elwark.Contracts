@@ -2,7 +2,7 @@
 
 Общий source-of-truth внутренних gRPC-контрактов Elwark. Бывший Notification runtime удалён из рабочего дерева; история Git сохранена. Его transport-код перенесён в `Elwark.Identity/src/Identity.Infrastructure/Communication`, routing ports — в Identity.Application, модели — в Identity.Domain.
 
-Порядок оставшихся действий: [Contracts migration](docs/MIGRATION.md) и [общая оркестрация](../ELWARK-MIGRATION.md). Тегов и опубликованного baseline нет (`VERSION` = `1.0.0`). Правки K1.1 (§4.1 общего файла) внесены в схемы: 21 proto / 62 RPC; proto Billing добавляет K1.4. Репозиторий содержит только контракты и общий документ взаимодействия; тестов, fixtures, smoke и генераторов в нём нет (решение владельца 2026-12-04). Подробности и semantic notes — [CHANGELOG](CHANGELOG.md).
+Порядок оставшихся действий описан в [Contracts migration](docs/MIGRATION.md) и [общей оркестрации](../ELWARK-MIGRATION.md). Серверный срез K1.1 содержит 21 proto и 62 RPC. Рабочее дерево с четырьмя подготовительными proto Billing содержит 25 proto и 80 RPC. Тега и опубликованного baseline пока нет (`VERSION` = `1.0.0`). Семантика описана в [CHANGELOG](CHANGELOG.md).
 
 Общие криптографические правила всех сервисов (решение владельца 2026-12-03): [docs/CRYPTO-PROFILE.md](docs/CRYPTO-PROFILE.md).
 
@@ -14,9 +14,9 @@
 - `identity/admin/v1`, `identity/security/v1` — аккаунты/контакты/роли/passkey/очередь, `GetAccessContext` для допуска в Backoffice.
 - `identity/events/v1` — durable account events; типы событий `<домен>.<событие>.v<N>`.
 - `folio/admin/v1`, `fit/admin/v1` — typed контракты единого Backoffice; платежи, цены и audit в них отсутствуют (платежи и цены — Billing, audit — только Backoffice.Server).
-- `billing/v1`, `billing/events/v1`, `billing/admin/v1` — будущие контракты Billing (4 proto, K1.4); в дереве пока отсутствуют.
+- `billing/v1`, `billing/events/v1`, `billing/admin/v1` — четыре локально подготовленные схемы K1.4. Review владельца и выпуск ожидаются.
 
-Общий документ взаимодействия [docs/RPC.md](docs/RPC.md) ведётся вручную и совпадает с `proto/` (62 RPC): сервисы, кто реализует и вызывает, доступ, поля запросов и ответов; семантика, лимиты и роли — в [CHANGELOG](CHANGELOG.md). `.proto` — контракты, не реализованные servers. По этому repo нельзя судить о готовности Identity merger/Worker/Backoffice или отсутствующего пока Fit backend.
+В [каталоге RPC](docs/RPC.md) перечислены сервисы, методы и поля запросов и ответов. Границы доступа, лимиты и роли описаны в [CHANGELOG](CHANGELOG.md). Схемы описывают интерфейсы сервисов. Готовность реализаций проверяется в репозиториях потребителей.
 
 ## Аккаунт, привязка, контакт, канал, провайдер
 
@@ -40,7 +40,7 @@ Primary login только Google/Microsoft, passkey — дополнитель�
 
 ## Роли сотрудников и claim
 
-Роли сотрудников — массив строк `accounts.roles` Identity с фиксированным allowlist: `identity.owner`, `identity.admin`, `folio.admin`, `folio.viewer`, `fit.operator`, `fit.viewer`, `billing.admin`, `billing.viewer`. Читает `AccountAdminService.GetAccountRoles`, заменяет весь массив `ReplaceAccountRoles` — только `identity.owner`. Личность и роли оператора доходят до admin gRPC через token exchange (RFC 8693, решение владельца 2026-12-04): Backoffice.Server обменивает токен сотрудника на короткоживущий делегированный токен с audience конкретного admin-API (`sub` — AccountId оператора, `act` — Backoffice.Server, роли многозначным claim `role`, OpenIddict `Claims.Role`) и передаёт его в `authorization`; actor из полей запроса не принимается; каждый продукт сам сопоставляет роль с операциями (таблицы — в [CHANGELOG](CHANGELOG.md)). StaffGrant, grant_id, application_id и динамический CRUD ролей не существуют.
+Роли сотрудников — массив строк `accounts.roles` Identity с фиксированным allowlist: `identity.owner`, `identity.admin`, `folio.admin`, `folio.viewer`, `fit.admin`, `fit.viewer`, `billing.admin`, `billing.viewer`. Читает `AccountAdminService.GetAccountRoles`, заменяет весь массив `ReplaceAccountRoles` — только `identity.owner`. Личность и роли оператора доходят до admin gRPC через token exchange (RFC 8693, решение владельца 2026-12-04): Backoffice.Server обменивает токен сотрудника на короткоживущий делегированный токен с audience конкретного admin-API (`sub` — AccountId оператора, `act` — Backoffice.Server, роли многозначным claim `role`, OpenIddict `Claims.Role`) и передаёт его в `authorization`; actor из полей запроса не принимается; каждый продукт сам сопоставляет роль с операциями (таблицы — в [CHANGELOG](CHANGELOG.md)). StaffGrant, grant_id, application_id и динамический CRUD ролей не существуют.
 
 При удалении общего Account Identity надёжно публикует AccountDeleted; каждое приложение независимо применяет последствия по своей локальной policy. Fixed technical subscribers и per-consumer retry/ACK — доставка события, не per-account participant registry. Identity не хранит application_memberships/application_data_footprints, usage ledger или participant snapshot, не командует product delete, не опрашивает cleanup status и не определяет global completion. Status Identity подтверждает только собственное удаление и evidence публикации/доставки события; event ACK не означает завершение физической очистки продуктов. Folio самостоятельно сохраняет свою policy отзыва и удаления всех paid/unpaid licenses/keys/activations без восстановления; local Fit purge их не затрагивает. Немедленное глобальное стирание не обещается.
 
@@ -76,13 +76,13 @@ Gitlink фиксирует точный commit опубликованного т
 
 Каждый потребитель (все на .NET 11) генерирует код из `contracts/proto`; generated files не коммитятся. PR обновления pin обновляет gitlink; сборка и тесты потребителя проверяют код на их стендах; автоматическое обновление submodule не означает deployment.
 
-Потребитель подключает нужную ему часть схем (server или client) в своём проекте через Grpc.Tools.
+Потребитель перечисляет нужные proto в `<Protobuf>` с `ProtoRoot=contracts/proto` и `GrpcServices=Server|Client|Both`. Общие сообщения генерируются в одной сборке адаптера. Backoffice.Client использует собственные HTTPS DTO, а private gRPC типы остаются в Backoffice.Server.
 
 ## Совместимость и выпуск
 
-Package `.v1` — протокольный major; `VERSION` — SemVer всего набора. До первого release старый people.proto не baseline. После выпуска v1 запрещены удаление/reuse field tags, несовместимые field types и изменение значения существующих enum. Удалённые поля получают `reserved`. Несовместимая семантика — новый `.v2` и server-first rollout с периодом совместной поддержки.
+Package `.v1` — текущий собственный протокол; `VERSION` — SemVer набора. По политике владельца изменения вносятся непосредственно в v1, несовместимость допустима; параллельные версии и адаптеры только ради совместимости не требуются. Права, владение, TTL и значения по умолчанию проверяются семантически, производители и потребители согласуются.
 
-CI (один job `.github/workflows/contracts.yml`) выполняет `buf format --diff --exit-code`, `buf lint` и `buf breaking` против последнего тега `v*` (пока тега нет, проверка пропускается). Buf не проверяет permissions/TTL/семантику, поэтому они входят в review release notes. Release tags не перемещаются; branch protection и запрет force push настраивает владелец hosting. Наличие нового тега владелец сверяет вручную с pin потребителя.
+CI (один job `.github/workflows/contracts.yml`) выполняет `buf format --diff --exit-code`, `buf lint` и `buf build`; `buf breaking` не включается автоматически по тегу и может вернуться только по явному решению владельца. Buf не проверяет permissions/TTL/семантику, поэтому они входят в review release notes. Release tags не перемещаются; branch protection и запрет force push настраивает владелец hosting. Наличие нового тега владелец сверяет вручную с pin потребителя.
 
 ## Проверка
 
@@ -91,8 +91,10 @@ Buf 1.75.0 (версия закреплена в workflow):
 ```sh
 timeout 120 buf format --diff --exit-code
 timeout 120 buf lint
-timeout 120 buf breaking --against '.git#tag=<последний v*>'
+timeout 120 buf build
 ```
+
+Обновляйте каталог вручную в том же изменении, что и схемы. Сверяйте методы и поля с исходными схемами или дескриптором Buf.
 
 Последнее уточнение очереди: Identity Payload — типизированный jsonb NOT NULL без прикладного шифрования. Успешный provider acceptance ставит ProcessedAt; обработанная строка не отправляется снова и удаляется существующим Worker cleanup ближайшим проходом без минимального часового хранения. После физического удаления GetMessageStatus возвращает NOT_FOUND, caller/key можно использовать заново; replay гарантирован только пока строка существует. Контракт не обещает часовой доступности успешного статуса. Pending без age TTL, failure1…4 с минутным retry/failure5 log+delete сохраняются. Отдельный verification-token store не нужен: после успешной отправки/удаления письма новый явный запрос подтверждения создаёт новую ссылку. Runtime-код здесь не меняется.
 

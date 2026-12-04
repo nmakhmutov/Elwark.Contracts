@@ -1,34 +1,40 @@
 # Contracts: выпуск и подключение к миграции Elwark
 
-3 декабря 2026 года (обновлено 4 декабря). [Общий порядок](../../ELWARK-MIGRATION.md) (§2.4, §4.1, M01) — источник решений; при противоречии действует он. Документ дополняет [README](../README.md), [общий документ взаимодействия](RPC.md), [сверку границ](USER-DATA-CONTRACT-GAPS.md) и [distribution spec](../../Elwark.Identity/docs/superpowers/specs/2026-11-29-protobuf-contracts-distribution.md).
+3 декабря 2026 года (обновлено 4 декабря). [Общий порядок](../../ELWARK-MIGRATION.md) (§2.4, §4.1, M01) — источник решений; при противоречии действует он. Документ дополняет [README](../README.md), [общий документ взаимодействия](RPC.md) и [сверку границ](USER-DATA-CONTRACT-GAPS.md).
 
-Нумерация шагов только K0–K3. Прежние C1–C5 distribution spec сведены в K так: C1 (schemas, mapping) — K0 и K1.1; C2 (проверка схем) — K1.2–K1.3; C3 (release, submodule) — K1.5 и K2; C4 (listeners и adapters) — задачи реализации владельцев (I3–I7, F, B, H) и их проверки; C5 (mixed-version) — K3 и M10 перед M11.
+## Текущее состояние (4 декабря 2026)
 
-## Текущее состояние (3 декабря 2026)
+- Срез M00 содержал 27 proto и 94 RPC. Серверный срез K1.1 содержит 21 proto и 62 RPC. С локальными подготовительными схемами Billing каталог включает 25 proto и 80 RPC.
+- `VERSION` остаётся `1.0.0`. Серверный срез прошёл GitHub CI на `06006c31…`. CI на согласованном commit выпуска с локальными схемами и правками, тег и gitlinks потребителей ожидаются. [Чек-лист выпуска](#k15-тег-и-выпуск).
+- AccountRead выдаёт текущее состояние. `AccountSummary` и `AccountDeliveryState` резервируют прежние имена и номера `revision`. [M03, задача 5](../../Elwark.Identity/docs/superpowers/plans/2026-12-04-m03-identity-local-oidc.md).
 
-- 27 proto / 94 RPC черновика были закоммичены и запушены (HEAD `5be1453`). K1.1 внесён в схемы: 21 proto / 62 RPC; `docs/RPC.md` переписан вручную по текущим proto. Не выполнено только запуски Buf (`format`, `lint`, `build`, `breaking`): их делает владелец на другой машине. Каталога `proto/elwark/notification` нет; Notification runtime удалён, история сохранена в Git.
-- `VERSION` = `1.0.0`, тегов нет, опубликованного baseline нет.
-- Proto Billing нет (K1.4). Правки §4.1 общего файла (кроме Billing) внесены в схемы K1.1; semantic notes — в `CHANGELOG.md`.
-- Решение владельца 2026-12-04: репозиторий содержит только контракты (`proto/`), общий документ взаимодействия (`docs/RPC.md`) и минимальную проверку схем (`buf.yaml`, один job CI). Тесты, fixtures, smoke, `tools/`, `toolchain.lock.json` и `examples/` удалены; взаимодействие проверяется позже на тестовых стендах потребителей.
-- Нет: `compatibility/consumers.yaml`, release descriptor/source archive/checksum manifest, валидации «tag = `VERSION`» (проверяется вручную владельцем).
-- Проверки в репозитории: `.github/workflows/contracts.yml` — `buf format --diff --exit-code`, `buf lint`, `buf breaking` против последнего тега `v*` (пока тега нет, пропускается).
+<a id="k0-инвентарь-и-семантика-m00--partial"></a>
 
 ## K0. Инвентарь и семантика (M00)
 
-Только документы и таблицы; `.proto` не меняются.
+Только документы и таблицы. Срез и доказательства в [карте потребителей](implementation/consumer-inventory.md),
+[семантике полей](implementation/rpc-semantics.md) и [реестре O0](implementation/environment-inventory.md).
 
-- [ ] Полное покрытие RPC: действия Folio `admin/` (реестр parity Folio), функции ControlPanel (реестр Backoffice), Identity account/contact/roles, операции Fit. Не переносить arbitrary JSON и raw provider DTO.
-- [ ] Для каждого поля зафиксировать ограничения, enum/oneof/optional defaults и список безопасных полей. Адреса доставки видны только в Identity ContactAdmin и отсутствуют в ответах продуктов.
-- [ ] Сопоставить Folio grant-change notification с готовым content и outbox (без business message type).
-- [ ] Зафиксировать границы из общего файла: вход только Google/Microsoft, passkey — дополнительная защита, восстановление через provider + TOTP (6 цифр, шаг 30 с, допуск ±1 шаг) либо recovery code; контакты только в Identity; Google Health consent/tokens только в Fit; продукты не вызывают друг друга; всё внутреннее — native gRPC/TLS; browser BFF, OIDC, вебхуки и desktop licensing Folio — HTTPS; AccountDeleted — событие без опроса продуктов.
+- [x] Сопоставлены действующие операции и 94 RPC из 27 proto с утверждёнными целями или основаниями
+  исключения. Привязки ведут к Folio, ControlPanel, Identity, Fit и [локальной карте Billing](../../Elwark.Billing/docs/implementation/consumer-inventory.md#target).
+- [x] Для 751 поля зафиксированы типы, presence, defaults, enum и oneof, известные ограничения и
+  допустимые получатели. Контактные адреса доступны только через Identity ContactAdmin в авторизованном
+  разделе Identity в Backoffice. Точные правила целевого формата, ещё не заданные пределы, поля ответа,
+  области доступа и аудитории закрепляются на K1.1/K1.4.
+- [x] Сопоставить уведомление Folio об изменении лицензии с готовыми subject/text/optional html и source outbox.
+  [Связь с исходным поведением и F2](implementation/consumer-inventory.md#folio-уведомление-об-изменении-лицензии).
+- [x] Зафиксировать границы общего входа, владения контактами и health данными, приватного native gRPC,
+  публичного HTTPS и `AccountDeleted` с проверяемым ACK. [Целевые границы](implementation/consumer-inventory.md#границы-цели).
 
-**Выход:** каждый consumer/action старого кода имеет owner и целевой RPC либо явное исключение.
+**Выход K0 принят для M00.** У исходных действий установлены владельцы, согласованные цели или основания
+исключения. Цель может быть операцией внутри своего сервиса или браузерным сценарием без shared RPC.
+Точные схемы, Buf, CI, выпуск и pin проверяются в M01. Проверки взаимодействия сервисов выполняют потребители.
 
 ## K1. Первый выпуск (M01)
 
 ### K1.1. Правки схем по §4.1 общего файла
 
-**Файлы:** `proto/elwark/**`, `docs/RPC.md` (вручную), `CHANGELOG.md`.
+**Файлы:** `proto/elwark/**`, `docs/RPC.md`, `CHANGELOG.md`.
 
 Удалить:
 
@@ -47,29 +53,30 @@
 
 - [x] `EnqueueMessage`: `AccountId`, `idempotency_key`, готовый content (email subject/text/optional html), обязательный `scheduled_at` (Timestamp с presence, UTC «не раньше»); first accepted wins по caller/key.
 - [x] `GetMessageStatus` возвращает `pending` / `sent` / `not_found`; ручного повтора (`RetryMessageRequest`) нет.
-- [x] AccountAdmin: чтение и замена `roles` (string[]); allowlist в `accounts.roles`: `identity.owner`, `identity.admin`, `folio.admin`, `folio.viewer`, `fit.operator`, `fit.viewer`, `billing.admin`, `billing.viewer`; claim ролей в токене.
+- [x] AccountAdmin: чтение и замена `roles` (string[]); allowlist в `accounts.roles`: `identity.owner`, `identity.admin`, `folio.admin`, `folio.viewer`, `fit.admin`, `fit.viewer`, `billing.admin`, `billing.viewer`; claim ролей в токене.
 - [x] `StaffAuthorizationService.GetAccessContext` (только Identity admission/session/UV, без product permissions).
 - [x] Формат типа события `<домен>.<событие>.v<N>`, например `elwark.identity.account.deleted.v1`.
 - [x] `elwark.folio.admin.v1` под задачу 07 Folio (лицензии, подарки, релизы, feature flags, overview); админ-API Folio сразу gRPC. `product_account_service.proto` сверен на K1.1 с границей Identity и удалён (аккаунты и роли — Identity, лицензии аккаунта — фильтр `ListLicenses`; локальный бан продукта в список задачи 07 не входит).
-- [ ] Proto Billing (K1.4).
+- [x] Подготовлены локальные схемы Billing по K1.4. Приёмка и выпуск ожидаются.
 
 **Приёмка K1.1:**
 
 - [x] Каждая правка имеет semantic notes в `CHANGELOG.md`: лимиты, permission mapping (audience, scope и роль для каждого RPC), ошибки, deadlines.
-- [x] `docs/RPC.md` переписан вручную и совпадает с proto (62 RPC).
+- [x] Серверный `docs/RPC.md` обновлён вручную для 62 RPC. Текущий локальный каталог сверён с дескриптором, включая K1.4 и отдельные резервы Identity.
 - [x] Два независимых ревью; решения сверх документов приняты владельцем 2026-12-04 (CHANGELOG, «Решения владельца»).
-- [ ] `buf format --diff --exit-code`, `buf lint`, `buf build` без ошибок (до первого тега `buf breaking` пропускается; после тега — только против тега): владелец запускает на другой машине.
+- [x] Локальные `buf format --diff --exit-code`, `buf lint` и `buf build` прошли. Проверка breaking не является действующим требованием по политике v1.
 
-Остальные задачи K1 и задачи Identity I4 и I7 не начинаются до принятия K1.1.
+Техническая приёмка K1.1 закрыта. Правки I3/I7 к зарезервированным полям `revision` и `blocked_until` и подготовленные схемы K1.4 входят в сверенный локальный каталог. I4 и I7 также зависят от выпуска и предыдущих шагов Identity.
 
-### K1.2. Минимальная проверка схем: buf.yaml и CI format/lint/breaking
+### K1.2. Минимальная проверка схем: buf.yaml и CI format/lint/build
 
-- [x] `buf.yaml` (lint STANDARD, breaking FILE); `.github/workflows/contracts.yml` — один job: Buf 1.75.0, `buf format --diff --exit-code`, `buf lint`, `buf breaking` против последнего тега `v*` (пока тега нет, пропускается). Без .NET, Rust и Python; `tests/`, `tools/`, `toolchain.lock.json` и `examples/` удалены.
-- [ ] Приёмка: локальный запуск этих трёх команд владельцем проходит.
+- [x] `buf.yaml` использует lint STANDARD и breaking FILE. Текущий workflow запускает Buf 1.75.0, форматирование, lint и build. Breaking не включается автоматически по тегу; возвращение требует явного решения владельца.
+- [x] Buf 1.75.0 прошёл format, lint и build в локальной копии с актуальными схемами. Job `schemas` на серверном срезе прошёл Format и Lint. Шаг Breaking завершился по ветке первого выпуска, поскольку `v*` ещё нет. Согласованный commit выпуска проверяется в K1.3. [GitHub Actions](https://github.com/nmakhmutov/Elwark.Contracts/actions/runs/47317381781/job/144987770912).
 
 ### K1.3. Реальный запуск CI на GitHub
 
-- [ ] Реальный запуск CI на GitHub: подготовленный workflow не считается успешным запуском. Job зелёный на commit выпуска.
+- [x] Проверен успешный реальный запуск GitHub Actions для серверного `06006c31b9f153c3c15338e03c48271a8b293f03`. [GitHub Actions](https://github.com/nmakhmutov/Elwark.Contracts/actions/runs/47317381781).
+- [ ] Job `schemas` зелёный на согласованном commit выпуска, включая изменения схем рабочего дерева и Billing по графику выпусков.
 
 ### K1.4. Proto Billing
 
@@ -82,14 +89,16 @@
 | `proto/elwark/billing/events/v1/billing_events_service.proto` | `elwark.billing.events.v1.BillingEventsService`: `HandleBillingEvent` (`PurchaseCompleted`, `PurchaseReversed`) | каждый продукт | Billing |
 | `proto/elwark/billing/admin/v1/operations_service.proto` | `elwark.billing.admin.v1.OperationsService`: предложения, цены, провайдеры, заказы, ручной возврат | Billing | Backoffice |
 
-- [ ] Общие типы (AccountId, ошибки, MutationContext) берутся из `elwark.common.v1`. Роли `billing.admin`/`billing.viewer` и permission mapping — по K1.1.
-- [ ] Приёмка: Buf, запись в `docs/RPC.md` (вручную), review владельца.
+- [x] Общие типы (AccountId, ошибки, MutationContext) берутся из `elwark.common.v1`. Роли `billing.admin`/`billing.viewer` и permission mapping — по K1.1.
+- [x] Четыре proto и 18 Billing RPC проверены Buf и отражены в `docs/RPC.md`. [Семантика Billing](../CHANGELOG.md#k14--billing).
+- [ ] Review владельца для текущего набора K1.4 после решений L0 и включение в согласованный выпуск до L1.
 
 ### K1.5. Тег и выпуск
 
 - [ ] Review и merge правок K1.1–K1.4 (по указанию владельца); `VERSION` совпадает с тегом (`v1.0.0`, если тег ещё не публиковался; иначе следующая версия); CI на этом commit зелёный.
-- [ ] Release descriptor, source archive и checksum manifest не создаются: тег `vX.Y.Z` указывает на commit, владелец сверяет его с `VERSION` вручную.
-- [ ] Агент готовит выпуск и **останавливается**: повышение `VERSION`, запись в `CHANGELOG.md` и точные команды публикации (`git tag -a vX.Y.Z -m ...`, `git push origin vX.Y.Z`) передаются владельцу. Тег создаёт и публикует только владелец; он же ограничивает перемещение опубликованных тегов и force push. После публикации агент продолжает с K2 и сохраняет previous release commit для следующего `buf breaking`.
+- [ ] Агент готовит выпуск и **останавливается**: повышение `VERSION`, запись в `CHANGELOG.md` и точные команды публикации (`git tag -a vX.Y.Z -m ...`, `git push origin vX.Y.Z`) передаются владельцу. Тег создаёт и публикует только владелец; он же ограничивает перемещение опубликованных тегов и force push. После публикации агент продолжает с K2 по отдельной команде.
+
+**Чек-лист выпуска `v1.0.0`.** Владелец сверяет чистое рабочее дерево, `VERSION`, отсутствие одноимённого тега и полный SHA с успешным job `Contracts / schemas`. На согласованном commit локально проходят `buf format --diff --exit-code`, `buf lint` и `buf build` с Buf 1.75.0. После публикации владелец сверяет, что аннотированный тег указывает на проверенный SHA. Затем здесь фиксируются тег, полный SHA, ссылка на CI и состояние gitlink каждого потребителя.
 
 ## K2. Подключение потребителей (M01, затем по этапам)
 
@@ -102,11 +111,11 @@
 | Fit backend | clients Identity и Billing, servers Fit admin и `HandleBillingEvent` | M09 |
 | Billing | servers Checkout, Receipts, Admin; clients `HandleBillingEvent` | M09B |
 
-- [ ] Для каждого consumer агент готовит содержимое `.gitmodules` и точные команды `git submodule add <url> contracts` с последующим `git -C contracts checkout vX.Y.Z` и `git add .gitmodules contracts` и **останавливается**; команды выполняет владелец. Далее agent настраивает read-only доступ в CI и recursive checkout. Все .NET-проекты — net11.0, SDK 11.0.100, images 11.
+- [ ] Для каждого consumer агент готовит содержимое `.gitmodules` и точные команды `git submodule add <url> contracts` с последующим `git -C contracts checkout vX.Y.Z` и `git add .gitmodules contracts` и **останавливается**; команды выполняет владелец. Далее agent настраивает read-only доступ в CI и recursive checkout. Потребители используют net11.0 и образы .NET 11. Identity использует совместимый SDK, остальные серверы закрепляют SDK 11.0.100.
 - [ ] Код генерируется при сборке из `contracts/proto` (.NET Grpc.Tools) со своими NuGet locks; ручные копии proto удаляются после переключения handlers.
 - [ ] Build падает при отсутствующем, грязном или несовпавшем gitlink; `git submodule update --remote` в build запрещён. Обновление pin — отдельный PR.
 - [ ] Для прототипа до выпуска тега допустим локальный путь `../Elwark.Contracts`, но задача принимается только на теге.
-- [ ] Новый тег владелец сверяет с pin каждого потребителя вручную; автоматического инструмента проверки обновлений в репозитории нет.
+- [ ] Новый тег владелец сверяет с pin каждого потребителя.
 
 **Выход M01:** тег, submodule у существующих потребителей. Для отсутствующих host фиксируется pending integration; реальный сервер проверяется в своём репозитории, сборка не заменяет runtime acceptance.
 
@@ -114,10 +123,9 @@
 
 Правило: изменение схемы → review владельца → release (тег) → PR обновления pin у потребителей.
 
-- [ ] `compatibility/consumers.yaml` (сейчас нет): repository, версия и commit Contracts, поддерживаемые методы, минимальный релиз сервера, ссылка на evidence. Это манифест координации, не service discovery.
-- [ ] Каждый PR схем содержит schema diff, semantic changelog и вручную обновлённый `docs/RPC.md`; `buf breaking` FILE против предыдущего release; запрет reuse tags и значений enum.
-- [ ] Additive rollout: release схем → сервер → клиент → canary. Несовместимое — новый package major `.v2` с переходным периодом.
+- [ ] Каждый PR схем содержит schema diff, semantic changelog и обновлённый вручную `docs/RPC.md`; семантическая проверка прав, значений и согласованности производителей с потребителями.
+- [ ] Изменения вносятся в текущий v1; обновление производителей и потребителей согласуется без обязательной параллельной поддержки старых форм.
 - [ ] PR обновления pin проверяет compile, unknown enum/oneof, deadlines/errors и тесты продукта.
-- [ ] Тег не перемещается. Mixed-version проверка (новый сервер со старым клиентом; новый клиент раньше сервера получает явный `UNIMPLEMENTED`) — в M10.
+- [ ] Тег не перемещается. Безопасность развёртывания и обработка недоступных вызовов проверяются в M10 без требования поддерживать прежние формы схем.
 
-**Evidence:** `docs/implementation/releases.md` (создаётся с первым выпуском): commit тега, запуск CI, pins потребителей. Токены и секреты в документацию не записываются.
+При проверке M10 сверяются опубликованная версия, gitlink и поддерживаемые методы каждого развёрнутого сервиса. Версию и commit можно сверить в безопасных диагностических метаданных окружения.

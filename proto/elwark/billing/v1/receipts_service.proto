@@ -1,0 +1,35 @@
+syntax = "proto3";
+package elwark.billing.v1;
+
+import "elwark/common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Billing.V1";
+message Receipt {
+  elwark.common.v1.ResourceId receipt_id = 1;
+  string sku = 2;
+  int64 amount_minor = 3;
+  string currency = 4;
+  google.protobuf.Timestamp purchased_at = 5;
+  bool reversed = 6;
+  optional string receipt_url = 7;
+}
+message ListReceiptsRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+message ListReceiptsResponse {
+  repeated Receipt receipts = 1;
+  bool has_more = 2;
+}
+message GetReceiptRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  elwark.common.v1.ResourceId receipt_id = 2;
+}
+message GetReceiptResponse {
+  Receipt receipt = 1;
+}
+service ReceiptsService {
+  rpc ListReceipts(ListReceiptsRequest) returns (ListReceiptsResponse);
+  rpc GetReceipt(GetReceiptRequest) returns (GetReceiptResponse);
+}

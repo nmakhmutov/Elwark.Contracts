@@ -1,4 +1,0 @@
-active_licenses: 10
-active_devices: 12
-service_state: "ok"
-version_stats { version: "1.4.0" channel: "stable" os: "macos" architecture: "arm64" check_count: 42 }

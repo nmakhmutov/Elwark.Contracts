@@ -1,6 +1,0 @@
-event_id: "019b0000-0000-7000-8000-000000000004"
-account_id { value: "9007199254740993" }
-account_revision: 7
-occurred_at { seconds: 1795910400 }
-created { display_name: "Ada" }
-deleted {}

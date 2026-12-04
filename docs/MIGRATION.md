@@ -1,17 +1,17 @@
 # Contracts: выпуск и подключение к миграции Elwark
 
-3 декабря 2026 года. [Общий порядок](../../ELWARK-MIGRATION.md) (§2.4, §4.1, M01) — источник решений; при противоречии действует он. Документ дополняет [README](../README.md), [RPC inventory](RPC.md), [сверку границ](USER-DATA-CONTRACT-GAPS.md) и [distribution spec](../../Elwark.Identity/docs/superpowers/specs/2026-11-29-protobuf-contracts-distribution.md).
+3 декабря 2026 года (обновлено 4 декабря). [Общий порядок](../../ELWARK-MIGRATION.md) (§2.4, §4.1, M01) — источник решений; при противоречии действует он. Документ дополняет [README](../README.md), [общий документ взаимодействия](RPC.md), [сверку границ](USER-DATA-CONTRACT-GAPS.md) и [distribution spec](../../Elwark.Identity/docs/superpowers/specs/2026-11-29-protobuf-contracts-distribution.md).
 
-Нумерация шагов только K0–K3. Прежние C1–C5 distribution spec сведены в K так: C1 (schemas, mapping) — K0 и K1.1; C2 (toolchain, fixtures) — K1.2–K1.3; C3 (release, submodule) — K1.5 и K2; C4 (listeners и adapters) — задачи реализации владельцев (I3–I7, F, B, H) и их проверки; C5 (mixed-version) — K3 и M10 перед M11.
+Нумерация шагов только K0–K3. Прежние C1–C5 distribution spec сведены в K так: C1 (schemas, mapping) — K0 и K1.1; C2 (проверка схем) — K1.2–K1.3; C3 (release, submodule) — K1.5 и K2; C4 (listeners и adapters) — задачи реализации владельцев (I3–I7, F, B, H) и их проверки; C5 (mixed-version) — K3 и M10 перед M11.
 
 ## Текущее состояние (3 декабря 2026)
 
-- 27 proto / 94 RPC черновика закоммичены и запушены (ветка по умолчанию, HEAD `5be1453`). K1.1 внесён в рабочее дерево без коммита: 21 proto / 62 RPC, fixtures `tests/fixtures` и `tests/test_fixtures.py`, обновлены .NET и Rust smoke (Rust не компилировался); .NET smoke write+verify проходит. Buf не запускался, `docs/RPC.md` не перегенерирован: приёмка K1.1 (format/lint/build/breaking, `generate_catalog.py --check`, `test_fixtures.py` с `BUF`) остаётся. Каталога `proto/elwark/notification` нет; Notification runtime удалён, история сохранена в Git.
+- 27 proto / 94 RPC черновика были закоммичены и запушены (HEAD `5be1453`). K1.1 внесён в схемы: 21 proto / 62 RPC; `docs/RPC.md` переписан вручную по текущим proto. Не выполнено только запуски Buf (`format`, `lint`, `build`, `breaking`): их делает владелец на другой машине. Каталога `proto/elwark/notification` нет; Notification runtime удалён, история сохранена в Git.
 - `VERSION` = `1.0.0`, тегов нет, опубликованного baseline нет.
 - Proto Billing нет (K1.4). Правки §4.1 общего файла (кроме Billing) внесены в схемы K1.1; semantic notes — в `CHANGELOG.md`.
-- `toolchain.lock.json` содержит `dotnetSdk: 10.0.201`, CI (`.github/workflows/contracts.yml`) — `dotnet-version: 10.0.201`, `tests/smoke/dotnet` — net10.0. Прежний успешный smoke не подтверждает net11.0.
-- Нет: `compatibility/consumers.yaml`, release descriptor/source archive/checksum manifest (CI только сохраняет `.artifacts/contracts.binpb` как artifact), валидации «tag = `VERSION`».
-- Инструменты в репозитории: `tools/verify.py` (format, lint, build, свежесть каталога, breaking против `--against`, `--smoke`), `tools/generate_catalog.py` (`--check`), `tools/check_updates.py`; тесты `tests/test_breaking_gate.py`, `tests/test_updates.py`; smoke `tests/smoke/dotnet` и `tests/smoke/rust` (Rust-smoke удаляется в K1.2: Folio server пишется на .NET 11, решение владельца 2026-12-04).
+- Решение владельца 2026-12-04: репозиторий содержит только контракты (`proto/`), общий документ взаимодействия (`docs/RPC.md`) и минимальную проверку схем (`buf.yaml`, один job CI). Тесты, fixtures, smoke, `tools/`, `toolchain.lock.json` и `examples/` удалены; взаимодействие проверяется позже на тестовых стендах потребителей.
+- Нет: `compatibility/consumers.yaml`, release descriptor/source archive/checksum manifest, валидации «tag = `VERSION`» (проверяется вручную владельцем).
+- Проверки в репозитории: `.github/workflows/contracts.yml` — `buf format --diff --exit-code`, `buf lint`, `buf breaking` против последнего тега `v*` (пока тега нет, пропускается).
 
 ## K0. Инвентарь и семантика (M00)
 
@@ -28,7 +28,7 @@
 
 ### K1.1. Правки схем по §4.1 общего файла
 
-**Файлы:** `proto/elwark/**`, затем `docs/RPC.md` (генерируется), `CHANGELOG.md`, `tests`, fixtures.
+**Файлы:** `proto/elwark/**`, `docs/RPC.md` (вручную), `CHANGELOG.md`.
 
 Удалить:
 
@@ -53,18 +53,23 @@
 - [x] `elwark.folio.admin.v1` под задачу 07 Folio (лицензии, подарки, релизы, feature flags, overview); админ-API Folio сразу gRPC. `product_account_service.proto` сверен на K1.1 с границей Identity и удалён (аккаунты и роли — Identity, лицензии аккаунта — фильтр `ListLicenses`; локальный бан продукта в список задачи 07 не входит).
 - [ ] Proto Billing (K1.4).
 
-**Приёмка K1.1:** каждая правка имеет semantic notes в `CHANGELOG.md`, лимиты, permission mapping (какой scope/роль проверяет API), `buf format`, `buf lint`, `buf build`, `buf breaking` (до тега допустим bootstrap, после тега — только против тега), fixtures (positive, negative, presence/UTC, AccountId > 2^53, unknown enum, oneof absence) и свежий `docs/RPC.md` (`python3 tools/generate_catalog.py --check`). Остальные задачи K1 и задачи Identity I4 и I7 не начинаются до принятия K1.1.
+**Приёмка K1.1:**
 
-### K1.2. Toolchain net11.0
+- [x] Каждая правка имеет semantic notes в `CHANGELOG.md`: лимиты, permission mapping (audience, scope и роль для каждого RPC), ошибки, deadlines.
+- [x] `docs/RPC.md` переписан вручную и совпадает с proto (62 RPC).
+- [x] Два независимых ревью; решения сверх документов приняты владельцем 2026-12-04 (CHANGELOG, «Решения владельца»).
+- [ ] `buf format --diff --exit-code`, `buf lint`, `buf build` без ошибок (до первого тега `buf breaking` пропускается; после тега — только против тега): владелец запускает на другой машине.
 
-- [ ] `toolchain.lock.json`: `dotnetSdk` 11.0.100; `.github/workflows/contracts.yml`: `dotnet-version` 11.0.x; `tests/smoke/dotnet/Contracts.Smoke.csproj` — net11.0, обновить `packages.lock.json`; Folio server — потребитель .NET 11 (решение владельца 2026-12-04).
-- [ ] Удалить Rust-smoke (`tests/smoke/rust`), Rust из `toolchain.lock.json`, `tools/verify.py` и workflow; `--smoke` становится .NET-only roundtrip.
-- [ ] Приёмка: `python3 tools/verify.py --buf <путь> --against <base> --smoke` проходит, .NET 11 smoke (бинарный roundtrip) успешен.
+Остальные задачи K1 и задачи Identity I4 и I7 не начинаются до принятия K1.1.
 
-### K1.3. Проверки
+### K1.2. Минимальная проверка схем: buf.yaml и CI format/lint/breaking
 
-- [ ] `python3 tools/verify.py --buf <путь> --against <base> --smoke`; `BUF=<путь> python3 -m unittest discover -s tests -p 'test_*.py' -v`. Integration-тест breaking в CI не пропускается.
-- [ ] Реальный запуск CI на GitHub: подготовленный workflow не считается успешным запуском.
+- [x] `buf.yaml` (lint STANDARD, breaking FILE); `.github/workflows/contracts.yml` — один job: Buf 1.75.0, `buf format --diff --exit-code`, `buf lint`, `buf breaking` против последнего тега `v*` (пока тега нет, пропускается). Без .NET, Rust и Python; `tests/`, `tools/`, `toolchain.lock.json` и `examples/` удалены.
+- [ ] Приёмка: локальный запуск этих трёх команд владельцем проходит.
+
+### K1.3. Реальный запуск CI на GitHub
+
+- [ ] Реальный запуск CI на GitHub: подготовленный workflow не считается успешным запуском. Job зелёный на commit выпуска.
 
 ### K1.4. Proto Billing
 
@@ -78,13 +83,13 @@
 | `proto/elwark/billing/admin/v1/operations_service.proto` | `elwark.billing.admin.v1.OperationsService`: предложения, цены, провайдеры, заказы, ручной возврат | Billing | Backoffice |
 
 - [ ] Общие типы (AccountId, ошибки, MutationContext) берутся из `elwark.common.v1`. Роли `billing.admin`/`billing.viewer` и permission mapping — по K1.1.
-- [ ] Приёмка: Buf, fixtures, запись в `docs/RPC.md`, review владельца.
+- [ ] Приёмка: Buf, запись в `docs/RPC.md` (вручную), review владельца.
 
 ### K1.5. Тег и выпуск
 
 - [ ] Review и merge правок K1.1–K1.4 (по указанию владельца); `VERSION` совпадает с тегом (`v1.0.0`, если тег ещё не публиковался; иначе следующая версия); CI на этом commit зелёный.
-- [ ] Release descriptor, source archive и checksum manifest сейчас не создаются автоматически: создание — часть K1.5 (скрипт или шаг workflow), не выдуманная готовая функция. Валидация «tag = `VERSION`» — там же.
-- [ ] Агент готовит выпуск и **останавливается**: повышение `VERSION`, запись в `CHANGELOG.md`, checksum manifest и точные команды публикации (`git tag -a vX.Y.Z -m ...`, `git push origin vX.Y.Z`) передаются владельцу. Тег создаёт и публикует только владелец; он же ограничивает перемещение опубликованных тегов и force push. После публикации агент продолжает с K2 и сохраняет previous release commit для следующего `buf breaking`.
+- [ ] Release descriptor, source archive и checksum manifest не создаются: тег `vX.Y.Z` указывает на commit, владелец сверяет его с `VERSION` вручную.
+- [ ] Агент готовит выпуск и **останавливается**: повышение `VERSION`, запись в `CHANGELOG.md` и точные команды публикации (`git tag -a vX.Y.Z -m ...`, `git push origin vX.Y.Z`) передаются владельцу. Тег создаёт и публикует только владелец; он же ограничивает перемещение опубликованных тегов и force push. После публикации агент продолжает с K2 и сохраняет previous release commit для следующего `buf breaking`.
 
 ## K2. Подключение потребителей (M01, затем по этапам)
 
@@ -101,18 +106,18 @@
 - [ ] Код генерируется при сборке из `contracts/proto` (.NET Grpc.Tools) со своими NuGet locks; ручные копии proto удаляются после переключения handlers.
 - [ ] Build падает при отсутствующем, грязном или несовпавшем gitlink; `git submodule update --remote` в build запрещён. Обновление pin — отдельный PR.
 - [ ] Для прототипа до выпуска тега допустим локальный путь `../Elwark.Contracts`, но задача принимается только на теге.
-- [ ] Dependabot по `examples/consumer-dependabot.yml` и/или `tools/check_updates.py` (exit 2 — есть новый release, это не команда обновить production).
+- [ ] Новый тег владелец сверяет с pin каждого потребителя вручную; автоматического инструмента проверки обновлений в репозитории нет.
 
-**Выход M01:** тег, .NET 11 smoke, submodule у существующих потребителей. Для отсутствующих host фиксируется pending integration; реальный сервер проверяется в своём репозитории, compile smoke не заменяет runtime acceptance.
+**Выход M01:** тег, submodule у существующих потребителей. Для отсутствующих host фиксируется pending integration; реальный сервер проверяется в своём репозитории, сборка не заменяет runtime acceptance.
 
 ## K3. Контроль следующих выпусков (M01 и далее)
 
 Правило: изменение схемы → review владельца → release (тег) → PR обновления pin у потребителей.
 
 - [ ] `compatibility/consumers.yaml` (сейчас нет): repository, версия и commit Contracts, поддерживаемые методы, минимальный релиз сервера, ссылка на evidence. Это манифест координации, не service discovery.
-- [ ] Каждый PR схем содержит descriptor/API diff и semantic changelog; `buf breaking` FILE против base revision и против предыдущего release; запрет reuse tags и значений enum.
+- [ ] Каждый PR схем содержит schema diff, semantic changelog и вручную обновлённый `docs/RPC.md`; `buf breaking` FILE против предыдущего release; запрет reuse tags и значений enum.
 - [ ] Additive rollout: release схем → сервер → клиент → canary. Несовместимое — новый package major `.v2` с переходным периодом.
 - [ ] PR обновления pin проверяет compile, unknown enum/oneof, deadlines/errors и тесты продукта.
 - [ ] Тег не перемещается. Mixed-version проверка (новый сервер со старым клиентом; новый клиент раньше сервера получает явный `UNIMPLEMENTED`) — в M10.
 
-**Evidence:** `docs/implementation/releases.md` (создаётся с первым выпуском): commit, checksum descriptor, запуск CI, pins потребителей. Токены и секреты в документацию не записываются.
+**Evidence:** `docs/implementation/releases.md` (создаётся с первым выпуском): commit тега, запуск CI, pins потребителей. Токены и секреты в документацию не записываются.

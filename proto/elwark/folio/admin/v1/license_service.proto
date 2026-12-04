@@ -22,7 +22,7 @@ service LicenseService {
 
 message ListLicensesRequest {
   elwark.common.v1.PageRequest page = 1;
-  optional string status = 2;
+  optional LicenseStatus status = 2;
   optional LicenseKind kind = 3;
   optional elwark.common.v1.AccountId account_id = 4;
 }
@@ -112,7 +112,7 @@ message PreviewFeatureAccessRequest {
 }
 
 message PreviewFeatureAccessResponse {
-  repeated FeatureOverride effective_features = 1;
+  repeated EffectiveFeature effective_features = 1;
 }
 
 message ListLicenseDevicesRequest {

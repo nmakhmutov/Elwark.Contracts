@@ -1,3 +1,0 @@
-account_id { value: 9007199254740993 }
-idempotency_key: "folio/fixture/5"
-scheduled_at { seconds: 1795910400 }

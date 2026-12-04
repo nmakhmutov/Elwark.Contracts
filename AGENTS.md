@@ -1,8 +1,8 @@
 # Elwark Contracts
 
 The single source of truth for internal gRPC contracts of Elwark: Identity, Folio, Fit and (planned) Billing. The
-repository holds `.proto`, a generated RPC catalog, verification tooling and cross-language smoke tests. No runtime,
-no secrets, no business logic.
+repository holds only the `.proto` schemas and the shared communication document `docs/RPC.md`, plus a minimal schema
+check (`buf.yaml` and one CI job). No runtime, no tests, no generators, no secrets, no business logic.
 
 Read before any work: [../ELWARK-MIGRATION.md](../ELWARK-MIGRATION.md) (sections 2.4, 4.1 and step M01; it wins over
 any local document), then [docs/MIGRATION.md](docs/MIGRATION.md) (tasks K0-K3) and [README.md](README.md). Docs are
@@ -14,51 +14,27 @@ boundary of the requested step.
 - `proto/elwark/<service>/.../v1/` - schemas: `common`, `identity/{accounts,admin,events,messaging,security}`,
   `folio/admin`, `fit/admin`; `billing/{v1,events/v1,admin/v1}` is added by task K1.4. Package matches
   the directory; `.v1` is the protocol major.
-- `docs/RPC.md` - generated catalog; never edit by hand, regenerate with `tools/generate_catalog.py`.
-- `tools/verify.py`, `tools/generate_catalog.py`, `tools/check_updates.py` - the only existing tools.
-- `tests/test_breaking_gate.py`, `tests/test_fixtures.py` (with `tests/fixtures/`), `tests/test_updates.py` - Python `unittest`; `tests/smoke/dotnet`,
-  `tests/smoke/rust` - generated-code smoke projects (the Rust one is removed by the M01 item in `docs/MIGRATION.md`, K1.2).
-- `buf.yaml` (lint STANDARD, breaking FILE), `toolchain.lock.json` (pinned Buf, SDK, packages; still Rust until the M01 item removes it), `VERSION`,
-  `CHANGELOG.md`, `CODEOWNERS`, `.github/workflows/contracts.yml`, `examples/consumer-dependabot.yml`.
+- `docs/RPC.md` - the shared communication document, maintained by hand; it must match `proto/` exactly.
+- `buf.yaml` (lint STANDARD, breaking FILE), `VERSION`, `CHANGELOG.md`, `CODEOWNERS`,
+  `.github/workflows/contracts.yml` (one job: `buf format`, `buf lint`, `buf breaking`).
 
-Target toolchain: .NET 11 (SDK 11.0.100) only; no Rust (the Folio server is .NET 11, owner decision 2026-12-04).
-`toolchain.lock.json`, the workflow and the .NET smoke still point to SDK 10.0.201 / net10.0 until task K1.2, and the
-Rust smoke (`tests/smoke/rust`, Rust in `toolchain.lock.json`, `tools/verify.py`, the workflow) exists until the M01 item
-that removes it is done.
+There are no tests, fixtures, smoke projects, generators or toolchain files here. Consumers generate code in their own
+repositories (.NET 11, Grpc.Tools) and test interaction on test stands.
 
 ## Commands
 
-All commands run with a timeout; Buf must match the version in `toolchain.lock.json`.
-
-Buf 1.75.0 (and, only until the Rust smoke is removed, Rust 1.100.0) is **not installed on this machine now**; install it before any command below.
-`<buf>` stands for the path printed by `command -v buf`.
+All commands run with a timeout. Buf must be 1.75.0 (the version pinned in the workflow); it is **not installed on this
+machine now**, so the owner runs the checks elsewhere or installs it first.
 
 ```sh
 brew install bufbuild/buf/buf
 buf --version
+timeout 120 buf format --diff --exit-code
+timeout 120 buf lint
+timeout 120 buf breaking --against '.git#tag=<latest v* tag>'
 ```
 
-Homebrew installs the latest Buf; if `buf --version` is not `1.75.0`, download the 1.75.0 release binary for the
-platform from the `bufbuild/buf` GitHub releases page, verify its checksum from the release's `sha256.txt`, and put it
-on `PATH`. Until the Rust smoke is removed, Rust is installed through rustup:
-
-```sh
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.100.0
-rustc --version
-cargo --version
-```
-
-```sh
-timeout 900 python3 tools/verify.py --buf <buf> --against <base-ref> --smoke
-timeout 600 python3 tools/verify.py --buf <buf> --against <base-ref>
-timeout 300 python3 tools/generate_catalog.py --buf <buf> --check
-timeout 600 env BUF=<buf> python3 -m unittest discover -s tests -p 'test_*.py' -v
-python3 tools/check_updates.py --consumer-root <consumer-repo>
-```
-
-`--allow-bootstrap` is valid only before the first tag exists; after the tag, `--against` must be the previous release
-tag. `check_updates.py` exits 0 (current), 2 (a newer release exists, not a command to update production), 1 (error).
-Without Buf the breaking integration test is skipped locally; CI installs Buf and runs it.
+`buf breaking` is skipped while no release tag exists. After the first tag, `--against` is the previous release tag.
 
 ## Schema change rule
 
@@ -67,28 +43,26 @@ build against a branch or `update --remote`.
 
 - Every change keeps wire compatibility after the first tag: no tag or enum value reuse, removed fields get `reserved`,
   incompatible semantics go to a new `.vN` package with server-first rollout. Zero enum values are `UNSPECIFIED`.
-- A PR contains the descriptor/API diff, a semantic changelog entry (limits, permission mapping, deadlines, errors),
-  fixtures, and a regenerated `docs/RPC.md`. Buf does not check permissions, TTLs or semantics: they go into the review
-  notes.
+- A PR contains the schema diff, a semantic changelog entry (limits, permission mapping, deadlines, errors) and the
+  hand-updated `docs/RPC.md` in the same change. Buf does not check permissions, TTLs or semantics: they go into the
+  review notes.
 - AccountId on the wire is a decimal string (`elwark.common.v1.AccountId`), never a JSON/JavaScript number. No emails,
   addresses, tokens or raw provider payloads in schemas.
 
 ## Release procedure
 
 1. Changes merged after review; `VERSION` equals the tag to publish (`vX.Y.Z`).
-2. `tools/verify.py ... --against <previous release tag> --smoke` and the tooling tests pass; CI is green on the commit.
-3. Release descriptor, source archive and checksum manifest, plus validation "tag = `VERSION`", are not automated yet:
-   creating them is part of task K1.5. Do not invent them ad hoc.
-4. The agent prepares the release (version bump, changelog, checksums, exact tag and push commands) and stops. The owner creates and pushes the tag `vX.Y.Z`; the agent never tags or pushes. Tags are never moved or reused; the owner protects them in hosting.
-5. Record commit, descriptor checksum, CI run and consumer pins in `docs/implementation/releases.md` (created with the
-   first release).
-6. Consumers then update the `contracts/` submodule pin to the tag, each in its own PR. For every consumer the agent prepares the `.gitmodules` content and the exact `git submodule add` commands and stops; the owner runs them.
+2. `buf format`, `buf lint`, `buf breaking` pass; CI is green on the commit.
+3. The agent prepares the release (version bump, changelog, exact tag and push commands) and stops. The owner creates
+   and pushes the tag `vX.Y.Z`; the agent never tags or pushes. Tags are never moved or reused; the owner protects them
+   in hosting.
+4. Consumers then update the `contracts/` submodule pin to the tag, each in its own PR. For every consumer the agent
+   prepares the `.gitmodules` content and the exact `git submodule add` commands and stops; the owner runs them.
 
-## Rules for code and tests here
+## Rules for proto and docs here
 
-- Tooling is Python and the smoke projects are .NET (and Rust until it is removed): follow the existing style of each. Test names in Python follow
-  the current `test_*` convention; .NET `Method_Scenario_ExpectedBehavior` applies only if a .NET test project is added.
 - Proto files are formatted by `buf format`; no comments are added to files you write or change.
+- Docs are in Russian; `docs/RPC.md` lists every service and RPC of the current proto files.
 
 ## Shared rules (same in every folder AGENTS.md)
 

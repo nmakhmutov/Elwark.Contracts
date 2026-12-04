@@ -18,7 +18,7 @@ message ListReleasesRequest {
   elwark.common.v1.PageRequest page = 1;
   optional string product_id = 2;
   optional string channel = 3;
-  optional string status = 4;
+  optional ReleaseStatus status = 4;
 }
 
 message ListReleasesResponse {
@@ -50,7 +50,7 @@ message ListArtifactsResponse {
 
 message ListStorageCleanupRequest {
   elwark.common.v1.PageRequest page = 1;
-  optional string status = 2;
+  optional CleanupStatus status = 2;
 }
 
 message ListStorageCleanupResponse {

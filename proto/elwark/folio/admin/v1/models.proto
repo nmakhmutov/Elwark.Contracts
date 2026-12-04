@@ -17,13 +17,35 @@ enum DeviceKeyProtection {
   DEVICE_KEY_PROTECTION_SECURE_ENCLAVE = 1;
   DEVICE_KEY_PROTECTION_SOFTWARE = 2;
 }
+enum LicenseStatus {
+  LICENSE_STATUS_UNSPECIFIED = 0;
+  LICENSE_STATUS_ACTIVE = 1;
+  LICENSE_STATUS_REVOKED = 2;
+}
+enum ReleaseStatus {
+  RELEASE_STATUS_UNSPECIFIED = 0;
+  RELEASE_STATUS_PUBLISHED = 1;
+  RELEASE_STATUS_WITHDRAWN = 2;
+}
+enum CleanupStatus {
+  CLEANUP_STATUS_UNSPECIFIED = 0;
+  CLEANUP_STATUS_PENDING = 1;
+  CLEANUP_STATUS_DELETED = 2;
+  CLEANUP_STATUS_FAILED = 3;
+}
+enum EffectiveFeatureSource {
+  EFFECTIVE_FEATURE_SOURCE_UNSPECIFIED = 0;
+  EFFECTIVE_FEATURE_SOURCE_DEFAULT = 1;
+  EFFECTIVE_FEATURE_SOURCE_GROUP = 2;
+  EFFECTIVE_FEATURE_SOURCE_OVERRIDE = 3;
+}
 message LicenseSummary {
   elwark.common.v1.ResourceId license_id = 1;
   elwark.common.v1.AccountId account_id = 2;
   string product_id = 3;
   int32 major_version = 4;
   int32 seats = 5;
-  string status = 6;
+  LicenseStatus status = 6;
   LicenseKind kind = 7;
   elwark.common.v1.ResourceId group_id = 8;
   google.protobuf.Timestamp issued_at = 9;
@@ -35,6 +57,11 @@ message FeatureOverride {
   bool enabled = 2;
   optional string minimum_version = 3;
   optional string maximum_version = 4;
+}
+message EffectiveFeature {
+  string flag_id = 1;
+  bool enabled = 2;
+  EffectiveFeatureSource source = 3;
 }
 message LicenseDeviceSummary {
   elwark.common.v1.ResourceId device_id = 1;
@@ -108,7 +135,7 @@ message ReleaseSummary {
   string channel = 5;
   string minimum_os = 6;
   string architecture = 7;
-  string status = 8;
+  ReleaseStatus status = 8;
   google.protobuf.Timestamp published_at = 9;
 }
 message ArtifactSummary {
@@ -119,7 +146,7 @@ message ArtifactSummary {
 }
 message CleanupSummary {
   string object_key = 1;
-  string status = 2;
+  CleanupStatus status = 2;
   google.protobuf.Timestamp delete_after = 3;
   google.protobuf.Timestamp deleted_at = 4;
 }

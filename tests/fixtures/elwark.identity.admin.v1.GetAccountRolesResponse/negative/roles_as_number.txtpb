@@ -1,4 +1,0 @@
-roles {
-  account_id { value: "9007199254740993" }
-  roles: 1
-}

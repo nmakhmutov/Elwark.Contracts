@@ -1,4 +1,0 @@
-page { page: 1 page_size: 50 }
-status: "active"
-kind: LICENSE_KIND_PAID
-account_id { value: "9007199254740993" }

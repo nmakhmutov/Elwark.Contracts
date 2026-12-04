@@ -11,9 +11,7 @@ service StaffAuthorizationService {
   rpc GetAccessContext(GetAccessContextRequest) returns (GetAccessContextResponse);
 }
 
-message GetAccessContextRequest {
-  string operator_access_token = 1;
-}
+message GetAccessContextRequest {}
 
 message GetAccessContextResponse {
   bool admitted = 1;

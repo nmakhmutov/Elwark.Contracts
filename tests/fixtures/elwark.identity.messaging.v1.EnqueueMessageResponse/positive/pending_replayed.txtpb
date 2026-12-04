@@ -1,4 +1,0 @@
-message_id { value: "019b0000-0000-7000-8000-000000000003" }
-status: MESSAGE_STATUS_PENDING
-accepted_at { seconds: 1795910400 nanos: 123456000 }
-replayed: true

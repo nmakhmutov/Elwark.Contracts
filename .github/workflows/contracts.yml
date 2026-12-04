@@ -3,42 +3,31 @@ on:
   pull_request:
   push:
     branches: [master, main]
-    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  verify:
+  schemas:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.201
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.100.0
-      - uses: bufbuild/buf-setup-action@v1
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6
         with:
           version: 1.75.0
-      - name: Tooling tests
-        run: python3 -m unittest discover -s tests -p 'test_*.py'
-      - name: Check compatibility and both generated consumers
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BASE: ${{ github.event.before }}
-        shell: bash
+          setup_only: true
+          github_token: ${{ github.token }}
+      - name: Format
+        run: timeout 120 buf format --diff --exit-code
+      - name: Lint
+        run: timeout 120 buf lint
+      - name: Breaking
         run: |
-          base="$PR_BASE"
-          if [ -z "$base" ]; then base="$PUSH_BASE"; fi
-          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base="$(git rev-parse HEAD^)"
+          tag="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
+          if [ -z "$tag" ]; then
+            echo "No release tag yet: breaking check skipped."
+            exit 0
           fi
-          python3 tools/verify.py --against "$base" --allow-bootstrap --smoke
-      - uses: actions/upload-artifact@v4
-        with:
-          name: elwark-contracts-descriptor
-          path: .artifacts/contracts.binpb
+          timeout 120 buf breaking --against ".git#tag=${tag}"

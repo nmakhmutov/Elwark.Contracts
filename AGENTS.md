@@ -40,6 +40,7 @@ timeout 120 buf build
 Schema change -> review by the owner -> release (tag) -> consumer pin PR. Consumers never copy proto files and never
 build against a branch or `update --remote`.
 
+- Never use `reserved` in proto files. Number message fields consecutively from 1 in declaration order, including fields in `oneof`; after deletion, renumber the remaining fields. Number enum values consecutively from 0, starting with `UNSPECIFIED`.
 - Changes update the current `.v1` in place; compatibility-only packages and dual support are not required. Coordinate producer and consumer semantics. Zero enum values are `UNSPECIFIED`.
 - A PR contains the schema diff, a semantic changelog entry (limits, permission mapping, deadlines, errors) and the
   updated `docs/RPC.md` in the same change. Buf does not check permissions, TTLs or semantics: they go into the

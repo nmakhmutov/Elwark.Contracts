@@ -54,9 +54,7 @@ message UpdateAccountResponse {
 
 message BlockAccountRequest {
   elwark.common.v1.AccountId account_id = 1;
-  reserved 2;
-  reserved "blocked_until";
-  elwark.common.v1.MutationContext mutation = 3;
+  elwark.common.v1.MutationContext mutation = 2;
 }
 
 message BlockAccountResponse {

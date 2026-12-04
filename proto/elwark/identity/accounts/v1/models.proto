@@ -19,8 +19,6 @@ message AccountSummary {
   string locale = 4;
   string time_zone = 5;
   AccountState state = 6;
-  reserved 7;
-  reserved "revision";
 }
 message AccountLookupResult {
   elwark.common.v1.AccountId account_id = 1;
@@ -29,7 +27,5 @@ message AccountLookupResult {
 message AccountDeliveryState {
   elwark.common.v1.AccountId account_id = 1;
   AccountState state = 2;
-  reserved 3;
-  reserved "revision";
-  repeated string available_channels = 4;
+  repeated string available_channels = 3;
 }

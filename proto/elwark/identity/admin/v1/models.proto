@@ -20,9 +20,7 @@ message AdminAccount {
   google.protobuf.Timestamp created_at = 9;
   google.protobuf.Timestamp last_sign_in_at = 10;
   optional string block_reason = 11;
-  reserved 12;
-  reserved "blocked_until";
-  int64 revision = 13;
+  int64 revision = 12;
 }
 message AccountProfilePatch {
   string display_name = 1;

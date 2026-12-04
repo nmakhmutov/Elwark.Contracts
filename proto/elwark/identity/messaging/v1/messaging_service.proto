@@ -23,7 +23,7 @@ message EnqueueMessageRequest {
   string idempotency_key = 2;
   google.protobuf.Timestamp scheduled_at = 3;
   oneof content {
-    EmailContent email = 10;
+    EmailContent email = 4;
   }
 }
 message EnqueueMessageResponse {

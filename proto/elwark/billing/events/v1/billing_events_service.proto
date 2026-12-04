@@ -26,11 +26,11 @@ message PurchaseReversed {
   ReversalReason reason = 3;
 }
 message HandleBillingEventRequest {
-  string event_type = 3;
-  google.protobuf.Timestamp occurred_at = 4;
+  string event_type = 1;
+  google.protobuf.Timestamp occurred_at = 2;
   oneof event {
-    PurchaseCompleted completed = 1;
-    PurchaseReversed reversed = 2;
+    PurchaseCompleted completed = 3;
+    PurchaseReversed reversed = 4;
   }
 }
 message HandleBillingEventResponse {

@@ -26,10 +26,10 @@ message AccountEvent {
   int64 account_revision = 3;
   google.protobuf.Timestamp occurred_at = 4;
   oneof event {
-    AccountCreated created = 10;
-    ProfileUpdated profile_updated = 11;
-    AccountDisabled disabled = 12;
-    AccountDeleted deleted = 13;
+    AccountCreated created = 5;
+    ProfileUpdated profile_updated = 6;
+    AccountDisabled disabled = 7;
+    AccountDeleted deleted = 8;
   }
 }
 enum DeliveryAckOutcome {

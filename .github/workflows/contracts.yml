@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6
@@ -19,9 +19,86 @@ jobs:
           version: 1.75.0
           setup_only: true
           github_token: ${{ github.token }}
+      - name: Validate version
+        run: |
+          python3 -c 'import pathlib, re, sys; sys.exit(0 if re.fullmatch(rb"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\n?", pathlib.Path("VERSION").read_bytes()) else 1)'
       - name: Format
         run: timeout 120 buf format --diff --exit-code
       - name: Lint
         run: timeout 120 buf lint
       - name: Build
         run: timeout 120 buf build
+  publish:
+    needs: schemas
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: contracts-release
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Publish changed version
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Invalid previous commit" >&2
+            exit 1
+          fi
+          if [[ "$BEFORE" == 0000000000000000000000000000000000000000 ]]; then
+            echo "No previous master commit; skipping automatic release"
+            exit 0
+          fi
+          git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch origin "$BEFORE"
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- VERSION; then
+            echo "VERSION unchanged"
+            exit 0
+          else
+            status=$?
+            if [[ "$status" != 1 ]]; then exit "$status"; fi
+          fi
+          version=$(cat VERSION)
+          tag="v$version"
+          set +e
+          refs=$(git ls-remote --exit-code --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
+          status=$?
+          set -e
+          if [[ "$status" == 2 ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" "$GITHUB_SHA" -m "Contracts $tag"
+            git push origin "refs/tags/$tag"
+          elif [[ "$status" == 0 ]]; then
+            target=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$tag^{}" '$2 == ref { print $1 }')
+            if [[ -z "$target" ]]; then
+              target=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$tag" '$2 == ref { print $1 }')
+            fi
+            if [[ "$target" != "$GITHUB_SHA" ]]; then
+              echo "Tag $tag already points to a different commit" >&2
+              exit 1
+            fi
+          else
+            exit "$status"
+          fi
+          set +e
+          error=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --silent 2>&1)
+          status=$?
+          set -e
+          if [[ "$status" == 0 ]]; then
+            echo "Release $tag already exists"
+          elif [[ "$error" == *"HTTP 404"* ]]; then
+            gh release create "$tag" --verify-tag --title "$tag" --notes "Contracts $tag ($GITHUB_SHA)"
+          else
+            printf '%s\n' "$error" >&2
+            exit "$status"
+          fi

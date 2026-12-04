@@ -49,13 +49,10 @@ build against a branch or `update --remote`.
 
 ## Release procedure
 
-1. Changes merged after review; `VERSION` equals the tag to publish (`vX.Y.Z`).
-2. `buf format`, `buf lint` and `buf build` pass; CI is green on the commit.
-3. The agent prepares the release (version bump, changelog, exact tag and push commands) and stops. The owner creates
-   and pushes the tag `vX.Y.Z`; the agent never tags or pushes. Tags are never moved or reused; the owner protects them
-   in hosting.
-4. Consumers then update the `contracts/` submodule pin to the tag, each in its own PR. For every consumer the agent
-   prepares the `.gitmodules` content and the exact `git submodule add` commands and stops; the owner runs them.
+1. Changes are reviewed, including semantic notes and consumer coordination. The owner merges a change to `VERSION` into `master` to authorize publication.
+2. After schema checks pass, CI creates the annotated `vX.Y.Z` tag at the exact checked commit and a GitHub Release. Existing tags are never moved or reused; the owner protects them in hosting. Only the publish job has `contents: write`.
+3. Installing the workflow does not release the current version; the first automatic release requires a subsequent `VERSION` change on `master`. The first release still requires the pending L0 decisions and Billing review.
+4. Consumers update their `contracts/` pins in separate PRs. Events created by `GITHUB_TOKEN` do not start downstream workflows; future automation needs separate integration and credentials. Agents do not tag, push, or change the index directly.
 
 ## Rules for proto and docs here
 
@@ -80,7 +77,7 @@ Without a direct instruction from the owner, never:
 - commit (`git commit`, including `--amend`, merge and revert commits);
 - push (`git push` in any form).
 
-Creating or pushing a tag and `git submodule add` change the index or remote: the agent prepares the exact commands and the owner runs them. Work in the current branch as uncommitted changes; the owner commits and pushes. Do not alter the index or history.
+Creating or pushing a tag and `git submodule add` change the index or remote: agents do not run them. The authorized release workflow publishes tags after a reviewed `VERSION` change; the owner runs submodule commands. Work in the current branch as uncommitted changes; the owner commits and pushes. Do not alter the index or history.
 The repository already exists; never run a nested `git init`.
 
 ### Communication

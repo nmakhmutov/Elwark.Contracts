@@ -101,7 +101,7 @@
 | G-READ | Identity/Contracts, затем Folio/Fit — безопасная выдача профиля/state, отсутствие/недоступность отдельных аккаунтов, локальная принадлежность и словари каналов/поиска. Каталог указывает `identity.accounts.read`. Для Fit подтверждён `GetAccount`, дополнительные методы требуют проверки конкретного вызывающего сценария и регистрации. M01/M03/H1–H2. |
 | G-ADMIN | Identity/Backoffice/Contracts — применить принятую политику staff-операций выше. Убрать legacy application filters и staff profile patch, определить безопасную выборку и адресные фильтры. Чтение и замена `roles` объявляются в K1.1 по allowlist §2.3. Форма отдельных проверок доступа и защиты последнего владельца и доказательства выполнения — K1.1/I6/I7/B3. |
 | G-MSG | Identity/Contracts и продукты — новый ready content (email subject/text/optional html), точные пределы тела/ключа, channel policy и безопасные метаданные очереди. `scheduled_at` обязателен для новой записи; незаданное/невалидное время → `INVALID_ARGUMENT`, дата ≤ now доступна сразу. Повтор принятого caller/key игнорирует новое тело, дату и AccountId. Cleanup после success или пятой ошибки освобождает ключ. Три целевых результата `pending`, `sent`, `not_found` вычисляются по наличию строки и `ProcessedAt`. В B3 читаются безопасные метаданные и агрегаты текущей очереди. После очистки история состояния недоступна. Тела, адреса, секреты, ручная отмена/повтор и reconciliation исключены. Форма ответа и wire-значения — K1.1/I7/B3. M01/M04/M08/M09. |
-| G-EVENT | Identity/Contracts/подписчики — `<домен>.<событие>.v<N>`, проверка unset/unknown case, безопасные поля и per-receiver scopes. Identity владеет событиями. `AccountDeleted` предназначен Folio, Fit, техническому подписчику I6 и Billing после решения L0. До него Billing не обрабатывает событие и ничего не стирает. ACK подтверждает устойчивый приём или применение, физическая очистка проверяется отдельно. Backoffice не подписывается. Для `AccountCreated`, `ProfileUpdated`, `AccountDisabled`, `AccountEnabled` обязательные продуктовые подписчики не подтверждены. `AccountEnabled` (`elwark.identity.account.enabled.v1`, парный к `elwark.identity.account.disabled.v1`) Identity публикует атомарно с ручной разблокировкой входа сотрудником; подписчик вправе его игнорировать; доставка идемпотентна по `event_id` и упорядочивается по `account_revision`, как и остальные события. `StaffGrantChanged` удаляется. M01/M05. [BILL-12][billing]. |
+| G-EVENT | Identity/Contracts/подписчики — `<домен>.<событие>.v<N>`, проверка unset/unknown case, безопасные поля и per-receiver scopes. Identity владеет событиями. `AccountDeleted` предназначен Folio, Fit и Billing после решения L0. До него Billing не обрабатывает событие и ничего не стирает. ACK подтверждает устойчивый приём или применение, физическая очистка проверяется отдельно. Backoffice не подписывается. Для `AccountCreated`, `AccountUpdated`, `AccountDisabled`, `AccountEnabled` обязательные продуктовые подписчики не подтверждены. `AccountEnabled` (`elwark.identity.account.enabled.v1`, парный к `elwark.identity.account.disabled.v1`) Identity публикует атомарно с ручной разблокировкой входа сотрудником; подписчик вправе его игнорировать; доставка идемпотентна по `event_id` и упорядочивается по `account_revision`, как и остальные события. `StaffGrantChanged` не существует. M01/M05. [BILL-12][billing]. |
 | G-STAFF | Identity/Backoffice/Contracts — `AuthorizeOperation` черновика использует scope `identity.staff.authorize` из каталога §5. Отдельный целевой `GetAccessContext` описан для Backoffice, scope контекста `identity.staff.context` берётся из [дополнений Contracts][contract-gaps]. Границы legacy `permission`/`operation_hash`, точная схема и финальные scopes требуют K1.1 перед I7/B1–B3. |
 | G-FOLIO | Folio/Backoffice/Contracts — применить утверждённые цели задачи 07 и B0. Уточнить safe allowlist, фильтры и пределы для новой карточки устройств и сводки, метаданные каталога/релизов/storage и форму доступа к локальным данным `ProductAccountService`. Исторические регистрации ключей версий и DTO проверок остаются в таблице среза до M01. Запланированные роли и права сверяются по карте потребителей. M01/M06/M08. |
 | G-FIT | Fit/Backoffice/Contracts — словари статусов, фильтры дат и границы range/generation, допустимый safe view, проверка `fit.operations.read` и `fit.sync.retry` по матрице ролей. Секреты и health values исключены. M01/M09. |
@@ -117,10 +117,10 @@ ACK о применении, `EnqueueMessageRequest.payload` unset не даёт
 business oneof полностью.
 
 - `elwark.identity.accounts.v1.AccountState` — `ACCOUNT_STATE_UNSPECIFIED=0`, `ACCOUNT_STATE_ACTIVE=1`, `ACCOUNT_STATE_DISABLED=2`, `ACCOUNT_STATE_DELETED=3`. Состояние Identity без product access. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L9).
-- `elwark.identity.events.v1.DeliveryAckOutcome` — `DELIVERY_ACK_OUTCOME_UNSPECIFIED=0`, `DELIVERY_ACK_OUTCOME_APPLIED=1`, `DELIVERY_ACK_OUTCOME_ALREADY_APPLIED=2`, `DELIVERY_ACK_OUTCOME_STALE_IGNORED=3`. Признак подтверждённого durable применения из draft; нулевой результат не подтверждает ACK. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L40).
+- `elwark.identity.events.v1.DeliveryAckOutcome` — `DELIVERY_ACK_OUTCOME_UNSPECIFIED=0`, `DELIVERY_ACK_OUTCOME_APPLIED=1`, `DELIVERY_ACK_OUTCOME_ALREADY_APPLIED=2`, `DELIVERY_ACK_OUTCOME_STALE_IGNORED=3`. Признак подтверждённого durable применения из draft; нулевой результат не подтверждает ACK. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L14).
 - `elwark.identity.messaging.v1.MessageStatus` — `MESSAGE_STATUS_UNSPECIFIED=0`, `MESSAGE_STATUS_QUEUED=1`, `MESSAGE_STATUS_PREPARING=2`, `MESSAGE_STATUS_SENDING=3`, `MESSAGE_STATUS_RETRY_WAIT=4`, `MESSAGE_STATUS_PROVIDER_ACCEPTED=5`, `MESSAGE_STATUS_DELIVERED=6`, `MESSAGE_STATUS_BOUNCED=7`, `MESSAGE_STATUS_CANCELLED=8`, `MESSAGE_STATUS_EXPIRED=9`, `MESSAGE_STATUS_FAILED=10`, `MESSAGE_STATUS_DELIVERY_UNKNOWN=11`. Только старый жизненный цикл; новый описан в G-MSG. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L10).
 
-- `elwark.identity.events.v1.AccountEvent.event` — `created` (10), `profile_updated` (11), `disabled` (12), `deleted` (13), `staff_grant_changed` (14); в текущем proto добавлен `enabled` (9). Источник и типы вариантов приведены в таблице сообщения.
+- `elwark.identity.events.v1.AccountEvent.event` — `created` (5), `profile_updated` (6, тип `AccountUpdated`), `disabled` (7), `enabled` (8), `deleted` (9). Источник и типы вариантов приведены в таблице сообщения.
 - `elwark.identity.messaging.v1.EnqueueMessageRequest.payload` — `folio_license_issued` (10), `folio_license_key` (11), `fit_sync_attention` (12). Источник и типы вариантов приведены в таблице сообщения.
 
 ## Поля по исходным файлам
@@ -2510,86 +2510,76 @@ business oneof полностью.
 | `elwark.identity.admin.v1.GetEffectivePermissionsResponse.revision` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/staff_admin_service.proto#L57) | `int64` | `S` | `X` | G-DROP |
 ### `elwark/identity/events/v1/account_events_receiver_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto).
 
 #### `elwark.identity.events.v1.AccountCreated`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L10). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L21). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.AccountCreated.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L11) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.AccountCreated.locale` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L12) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.AccountCreated.time_zone` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L13) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountCreated.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L22) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountCreated.locale` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L23) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountCreated.time_zone` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L24) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
 
-#### `elwark.identity.events.v1.ProfileUpdated`
+#### `elwark.identity.events.v1.AccountUpdated`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L15). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L27). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.ProfileUpdated.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L16) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.ProfileUpdated.locale` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L17) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.ProfileUpdated.time_zone` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L18) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.ProfileUpdated.avatar_uri` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L19) | `optional string` | `O` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountUpdated.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L28) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountUpdated.locale` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L29) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountUpdated.time_zone` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L30) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountUpdated.avatar_uri` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L31) | `optional string` | `O` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
 
 #### `elwark.identity.events.v1.AccountDisabled`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L21). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L34). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
 #### `elwark.identity.events.v1.AccountDeleted`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L22). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L36). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
 #### `elwark.identity.events.v1.AccountEnabled`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/master/proto/elwark/identity/events/v1/account_events_receiver_service.proto). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L38). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 Полей нет. Тип события `elwark.identity.account.enabled.v1`: Identity публикует его атомарно при ручной разблокировке входа сотрудником; подписчик вправе игнорировать.
-
-#### `elwark.identity.events.v1.StaffGrantChanged`
-
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L23). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
-
-| Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
-| --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.StaffGrantChanged.application_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L24) | `string` | `S` | `X` | G-DROP |
-| `elwark.identity.events.v1.StaffGrantChanged.revision` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L25) | `int64` | `S` | `X` | G-DROP |
 
 #### `elwark.identity.events.v1.AccountEvent`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L27). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L40). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.AccountEvent.event_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L28) | `string` | `S` | `EV` | Идентификатор дедупликации у подписчика. Формат, длина и правила совместимости — G-EVENT. |
-| `elwark.identity.events.v1.AccountEvent.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L29) | `elwark.common.v1.AccountId` | `M` | `EV` | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.account_revision` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L30) | `int64` | `S` | `EV` | Ревизия для упорядочивания локального применения; старое событие не отменяет tombstone. G-EVENT. |
-| `elwark.identity.events.v1.AccountEvent.occurred_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L31) | `google.protobuf.Timestamp` | `M` | `EV` | G-EVENT |
-| `elwark.identity.events.v1.AccountEvent.created` | [10](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L33) | `elwark.identity.events.v1.AccountCreated` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.profile_updated` | [11](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L34) | `elwark.identity.events.v1.ProfileUpdated` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.disabled` | [12](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L35) | `elwark.identity.events.v1.AccountDisabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.deleted` | [13](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L36) | `elwark.identity.events.v1.AccountDeleted` | `U (event)` | `EV` | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.staff_grant_changed` | [14](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L37) | `elwark.identity.events.v1.StaffGrantChanged` | `U (event)` | `X` | G-DROP · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.enabled` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/master/proto/elwark/identity/events/v1/account_events_receiver_service.proto) | `elwark.identity.events.v1.AccountEnabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.event_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L41) | `string` | `S` | `EV` | Идентификатор дедупликации у подписчика. Формат, длина и правила совместимости — G-EVENT. |
+| `elwark.identity.events.v1.AccountEvent.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L42) | `elwark.common.v1.AccountId` | `M` | `EV` | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.account_revision` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L43) | `int64` | `S` | `EV` | Ревизия для упорядочивания локального применения; старое событие не отменяет tombstone. G-EVENT. |
+| `elwark.identity.events.v1.AccountEvent.occurred_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L44) | `google.protobuf.Timestamp` | `M` | `EV` | G-EVENT |
+| `elwark.identity.events.v1.AccountEvent.created` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L46) | `elwark.identity.events.v1.AccountCreated` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.profile_updated` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L47) | `elwark.identity.events.v1.AccountUpdated` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.disabled` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L48) | `elwark.identity.events.v1.AccountDisabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.deleted` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L50) | `elwark.identity.events.v1.AccountDeleted` | `U (event)` | `EV` | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.enabled` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L49) | `elwark.identity.events.v1.AccountEnabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
 
 #### `elwark.identity.events.v1.DeliverAccountEventRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L46). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L54). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.DeliverAccountEventRequest.event` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L47) | `elwark.identity.events.v1.AccountEvent` | `M` | `EV` | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.DeliverAccountEventRequest.event` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L55) | `elwark.identity.events.v1.AccountEvent` | `M` | `EV` | G-EVENT · правило вложенного типа |
 
 #### `elwark.identity.events.v1.DeliverAccountEventResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L49). Получатели по RPC: `EW`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L58). Получатели по RPC: `EW`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.DeliverAccountEventResponse.event_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L50) | `string` | `S` | `EW` | Подтверждение относится к тому же event_id. Правило обработки mismatch — G-EVENT. |
-| `elwark.identity.events.v1.DeliverAccountEventResponse.outcome` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L51) | `elwark.identity.events.v1.DeliveryAckOutcome` | `S` | `EW` | Только понятный ACK durable receive/apply у подписчика. Физическая очистка и доступность другого получателя этим не подтверждаются. G-EVENT. |
+| `elwark.identity.events.v1.DeliverAccountEventResponse.event_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L59) | `string` | `S` | `EW` | Подтверждение относится к тому же event_id. Правило обработки mismatch — G-EVENT. |
+| `elwark.identity.events.v1.DeliverAccountEventResponse.outcome` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L60) | `elwark.identity.events.v1.DeliveryAckOutcome` | `S` | `EW` | Только понятный ACK durable receive/apply у подписчика. Физическая очистка и доступность другого получателя этим не подтверждаются. G-EVENT. |
 ### `elwark/identity/messaging/v1/messaging_service.proto`
 
 [Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto).

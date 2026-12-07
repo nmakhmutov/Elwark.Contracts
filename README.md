@@ -9,7 +9,7 @@ generated code.
 `VERSION` contains a numeric `X.Y.Z` without a `v` prefix or leading zeroes.
 Release versions are independent of the wire package version `.v1`.
 
-1. Review schema changes, semantic notes in `CHANGELOG.md`, `docs/RPC.md`, and
+1. Review schema changes, semantic notes in `CHANGELOG.md`, and
    producer and consumer behavior. Complete the outstanding first-release
    decisions and Billing review in [the release plan](docs/MIGRATION.md).
 2. Change `VERSION` to the intended new version and merge the reviewed commit

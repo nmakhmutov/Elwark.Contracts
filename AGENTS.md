@@ -3,7 +3,8 @@
 **Форматы:** обязательна [общая политика v1](../AGENTS.md#собственные-форматы-до-выпуска); локальные правила не могут её отменить.
 
 The single source of truth for internal gRPC contracts of Elwark: Identity, Folio, Fit and (planned) Billing. The
-repository holds `.proto` schemas, the manually maintained RPC catalog `docs/RPC.md` and a schema-only Buf CI job.
+repository holds `.proto` schemas and a schema-only Buf CI job. The proto files are the only catalog of services, RPCs
+and fields; there is no separate hand-maintained catalog.
 
 Read before any work: [../ELWARK-MIGRATION.md](../ELWARK-MIGRATION.md) (sections 2.4, 4.1 and step M01; it wins over
 any local document), then [docs/MIGRATION.md](docs/MIGRATION.md) (tasks K0-K3) and [README.md](README.md). Docs are
@@ -15,7 +16,6 @@ boundary of the requested step.
 - `proto/elwark/<service>/.../v1/` - schemas: `common`, `identity/{accounts,admin,events,messaging,security}`,
   `folio/admin`, `fit/admin`; `billing/{v1,events/v1,admin/v1}` is prepared locally for K1.4. Package matches
   the directory; `.v1` is the protocol major.
-- `docs/RPC.md` - the RPC catalog, maintained by hand and checked against `proto/` or the Buf descriptor.
 - `buf.yaml` (lint STANDARD, breaking FILE), `VERSION`, `CHANGELOG.md`, `CODEOWNERS`,
   `.github/workflows/contracts.yml` (one job: `buf format`, `buf lint`, `buf build`).
 
@@ -42,8 +42,8 @@ build against a branch or `update --remote`.
 
 - Never use `reserved` in proto files. Number message fields consecutively from 1 in declaration order, including fields in `oneof`; after deletion, renumber the remaining fields. Number enum values consecutively from 0, starting with `UNSPECIFIED`.
 - Changes update the current `.v1` in place; compatibility-only packages and dual support are not required. Coordinate producer and consumer semantics. Zero enum values are `UNSPECIFIED`.
-- A PR contains the schema diff, a semantic changelog entry (limits, permission mapping, deadlines, errors) and the
-  updated `docs/RPC.md` in the same change. Buf does not check permissions, TTLs or semantics: they go into the
+- A PR contains the schema diff, a semantic changelog entry (limits, permission mapping, deadlines, errors) in the
+  same change. Buf does not check permissions, TTLs or semantics: they go into the
   review notes.
 - AccountId on the wire is a decimal string (`elwark.common.v1.AccountId`), never a JSON/JavaScript number. No emails,
   addresses, tokens or raw provider payloads in schemas.
@@ -58,7 +58,7 @@ build against a branch or `update --remote`.
 ## Rules for proto and docs here
 
 - Proto files are formatted by `buf format`; no comments are added to files you write or change.
-- Docs are in Russian; `docs/RPC.md` lists every service and RPC of the current proto files.
+- Docs are in Russian.
 
 ## Shared rules (same in every folder AGENTS.md)
 
@@ -117,4 +117,10 @@ The repository already exists; never run a nested `git init`.
 - Tests: Arrange/Act/Assert, one act per test, no logic, no magic values. Delete empty tests and tests that assert
   nothing. Test names and other language conventions follow this file's sections.
 - Every test run has a timeout. Verify the affected behavior; do not rerun finished suites without a reason.
+- Run `dotnet` plainly, exactly as the commands in this file: `timeout <seconds> dotnet <command> <path>`. Nothing
+  else: no environment prefixes, no `HOME`, `DOTNET_CLI_HOME`, `NUGET_PACKAGES` or other `DOTNET_*`/`NUGET_*`
+  variables, no extra setup commands. If `dotnet` cannot write to the home directory (a sandbox), stop and ask the
+  owner to allow it; never redirect it. A `deviceid` file or a `.nuget/`, `.local/` or `Library/` folder inside a
+  repository means this rule was broken: delete it, never commit it.
+  Commands quoted in acceptance logs and reports are history: never copy their flags or variables.
 - Do not copy the whole project without a concrete need. Secrets never go into sources or docs.

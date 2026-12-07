@@ -3,12 +3,12 @@
 Срез `099493bba56a23b7ec209eea0bf7880a11dbbd1b`. Здесь 751 уникальное поле в 252 сообщениях,
 включая транзитивные типы и общие поля `ErrorDetail` для trailer. Данные о 94 RPC исходного среза, владельцах
 и назначении содержатся в [карте потребителей](consumer-inventory.md). Актуальные сигнатуры — в
-[ручном каталоге](../RPC.md); ссылки на proto ниже указывают на исходный коммит, не на изменённые схемы. Исходные декларации описывают черновик. Будущая схема и допуск
+ручном каталоге; ссылки на proto ниже указывают на исходный коммит, не на изменённые схемы. Исходные декларации описывают черновик. Будущая схема и допуск
 определяются [K1.1](../MIGRATION.md#k11-правки-схем-по-41-общего-файла), [§2 и §4.1 мастера][master]
 и [каталогом Identity §§3–9][policy] с приоритетом мастера. Для новых полей `roles`, `scheduled_at`,
 готового content, изменённого ответа status, типа события и `GetAccessContext` в исходном дескрипторе
 не было деклараций. В K0 зафиксированы известные ограничения и поведение текущей схемы, а также принятые
-цели и исключения. Отмеченные ниже открытые wire-правила и пределы сверяются на M01. Каталог действующего wire — [RPC.md](../RPC.md).
+цели и исключения. Отмеченные ниже открытые wire-правила и пределы сверяются на M01.
 
 ## AccountRead перед первым выпуском
 
@@ -101,7 +101,7 @@
 | G-READ | Identity/Contracts, затем Folio/Fit — безопасная выдача профиля/state, отсутствие/недоступность отдельных аккаунтов, локальная принадлежность и словари каналов/поиска. Каталог указывает `identity.accounts.read`. Для Fit подтверждён `GetAccount`, дополнительные методы требуют проверки конкретного вызывающего сценария и регистрации. M01/M03/H1–H2. |
 | G-ADMIN | Identity/Backoffice/Contracts — применить принятую политику staff-операций выше. Убрать legacy application filters и staff profile patch, определить безопасную выборку и адресные фильтры. Чтение и замена `roles` объявляются в K1.1 по allowlist §2.3. Форма отдельных проверок доступа и защиты последнего владельца и доказательства выполнения — K1.1/I6/I7/B3. |
 | G-MSG | Identity/Contracts и продукты — новый ready content (email subject/text/optional html), точные пределы тела/ключа, channel policy и безопасные метаданные очереди. `scheduled_at` обязателен для новой записи; незаданное/невалидное время → `INVALID_ARGUMENT`, дата ≤ now доступна сразу. Повтор принятого caller/key игнорирует новое тело, дату и AccountId. Cleanup после success или пятой ошибки освобождает ключ. Три целевых результата `pending`, `sent`, `not_found` вычисляются по наличию строки и `ProcessedAt`. В B3 читаются безопасные метаданные и агрегаты текущей очереди. После очистки история состояния недоступна. Тела, адреса, секреты, ручная отмена/повтор и reconciliation исключены. Форма ответа и wire-значения — K1.1/I7/B3. M01/M04/M08/M09. |
-| G-EVENT | Identity/Contracts/подписчики — `<домен>.<событие>.v<N>`, проверка unset/unknown case, безопасные поля и per-receiver scopes. Identity владеет событиями. `AccountDeleted` предназначен Folio, Fit, техническому подписчику I6 и Billing после решения L0. До него Billing не обрабатывает событие и ничего не стирает. ACK подтверждает устойчивый приём или применение, физическая очистка проверяется отдельно. Backoffice не подписывается. Для `AccountCreated`, `ProfileUpdated`, `AccountDisabled` обязательные продуктовые подписчики не подтверждены. `StaffGrantChanged` удаляется. M01/M05. [BILL-12][billing]. |
+| G-EVENT | Identity/Contracts/подписчики — `<домен>.<событие>.v<N>`, проверка unset/unknown case, безопасные поля и per-receiver scopes. Identity владеет событиями. `AccountDeleted` предназначен Folio, Fit, техническому подписчику I6 и Billing после решения L0. До него Billing не обрабатывает событие и ничего не стирает. ACK подтверждает устойчивый приём или применение, физическая очистка проверяется отдельно. Backoffice не подписывается. Для `AccountCreated`, `ProfileUpdated`, `AccountDisabled`, `AccountEnabled` обязательные продуктовые подписчики не подтверждены. `AccountEnabled` (`elwark.identity.account.enabled.v1`, парный к `elwark.identity.account.disabled.v1`) Identity публикует атомарно с ручной разблокировкой входа сотрудником; подписчик вправе его игнорировать; доставка идемпотентна по `event_id` и упорядочивается по `account_revision`, как и остальные события. `StaffGrantChanged` удаляется. M01/M05. [BILL-12][billing]. |
 | G-STAFF | Identity/Backoffice/Contracts — `AuthorizeOperation` черновика использует scope `identity.staff.authorize` из каталога §5. Отдельный целевой `GetAccessContext` описан для Backoffice, scope контекста `identity.staff.context` берётся из [дополнений Contracts][contract-gaps]. Границы legacy `permission`/`operation_hash`, точная схема и финальные scopes требуют K1.1 перед I7/B1–B3. |
 | G-FOLIO | Folio/Backoffice/Contracts — применить утверждённые цели задачи 07 и B0. Уточнить safe allowlist, фильтры и пределы для новой карточки устройств и сводки, метаданные каталога/релизов/storage и форму доступа к локальным данным `ProductAccountService`. Исторические регистрации ключей версий и DTO проверок остаются в таблице среза до M01. Запланированные роли и права сверяются по карте потребителей. M01/M06/M08. |
 | G-FIT | Fit/Backoffice/Contracts — словари статусов, фильтры дат и границы range/generation, допустимый safe view, проверка `fit.operations.read` и `fit.sync.retry` по матрице ролей. Секреты и health values исключены. M01/M09. |
@@ -120,7 +120,7 @@ business oneof полностью.
 - `elwark.identity.events.v1.DeliveryAckOutcome` — `DELIVERY_ACK_OUTCOME_UNSPECIFIED=0`, `DELIVERY_ACK_OUTCOME_APPLIED=1`, `DELIVERY_ACK_OUTCOME_ALREADY_APPLIED=2`, `DELIVERY_ACK_OUTCOME_STALE_IGNORED=3`. Признак подтверждённого durable применения из draft; нулевой результат не подтверждает ACK. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L40).
 - `elwark.identity.messaging.v1.MessageStatus` — `MESSAGE_STATUS_UNSPECIFIED=0`, `MESSAGE_STATUS_QUEUED=1`, `MESSAGE_STATUS_PREPARING=2`, `MESSAGE_STATUS_SENDING=3`, `MESSAGE_STATUS_RETRY_WAIT=4`, `MESSAGE_STATUS_PROVIDER_ACCEPTED=5`, `MESSAGE_STATUS_DELIVERED=6`, `MESSAGE_STATUS_BOUNCED=7`, `MESSAGE_STATUS_CANCELLED=8`, `MESSAGE_STATUS_EXPIRED=9`, `MESSAGE_STATUS_FAILED=10`, `MESSAGE_STATUS_DELIVERY_UNKNOWN=11`. Только старый жизненный цикл; новый описан в G-MSG. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L10).
 
-- `elwark.identity.events.v1.AccountEvent.event` — `created` (10), `profile_updated` (11), `disabled` (12), `deleted` (13), `staff_grant_changed` (14). Источник и типы вариантов приведены в таблице сообщения.
+- `elwark.identity.events.v1.AccountEvent.event` — `created` (10), `profile_updated` (11), `disabled` (12), `deleted` (13), `staff_grant_changed` (14); в текущем proto добавлен `enabled` (9). Источник и типы вариантов приведены в таблице сообщения.
 - `elwark.identity.messaging.v1.EnqueueMessageRequest.payload` — `folio_license_issued` (10), `folio_license_key` (11), `fit_sync_attention` (12). Источник и типы вариантов приведены в таблице сообщения.
 
 ## Поля по исходным файлам
@@ -2543,6 +2543,11 @@ business oneof полностью.
 [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L22). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
+#### `elwark.identity.events.v1.AccountEnabled`
+
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/master/proto/elwark/identity/events/v1/account_events_receiver_service.proto). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+Полей нет. Тип события `elwark.identity.account.enabled.v1`: Identity публикует его атомарно при ручной разблокировке входа сотрудником; подписчик вправе игнорировать.
+
 #### `elwark.identity.events.v1.StaffGrantChanged`
 
 [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L23). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
@@ -2567,6 +2572,7 @@ business oneof полностью.
 | `elwark.identity.events.v1.AccountEvent.disabled` | [12](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L35) | `elwark.identity.events.v1.AccountDisabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
 | `elwark.identity.events.v1.AccountEvent.deleted` | [13](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L36) | `elwark.identity.events.v1.AccountDeleted` | `U (event)` | `EV` | G-EVENT · правило вложенного типа |
 | `elwark.identity.events.v1.AccountEvent.staff_grant_changed` | [14](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L37) | `elwark.identity.events.v1.StaffGrantChanged` | `U (event)` | `X` | G-DROP · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.enabled` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/master/proto/elwark/identity/events/v1/account_events_receiver_service.proto) | `elwark.identity.events.v1.AccountEnabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
 
 #### `elwark.identity.events.v1.DeliverAccountEventRequest`
 

@@ -1,6 +1,6 @@
 # Contracts: выпуск и подключение к миграции Elwark
 
-3 декабря 2026 года (обновлено 4 декабря). [Общий порядок](../../ELWARK-MIGRATION.md) (§2.4, §4.1, M01) — источник решений; при противоречии действует он. Документ дополняет [README](../README.md), [общий документ взаимодействия](RPC.md) и [сверку границ](USER-DATA-CONTRACT-GAPS.md).
+3 декабря 2026 года (обновлено 4 декабря). [Общий порядок](../../ELWARK-MIGRATION.md) (§2.4, §4.1, M01) — источник решений; при противоречии действует он. Документ дополняет [README](../README.md), [схемы](../proto/elwark) и [сверку границ](USER-DATA-CONTRACT-GAPS.md).
 
 ## Текущее состояние (4 декабря 2026)
 
@@ -34,7 +34,7 @@
 
 ### K1.1. Правки схем по §4.1 общего файла
 
-**Файлы:** `proto/elwark/**`, `docs/RPC.md`, `CHANGELOG.md`.
+**Файлы:** `proto/elwark/**`, `CHANGELOG.md`.
 
 Удалить:
 
@@ -55,7 +55,7 @@
 - [x] `GetMessageStatus` возвращает `pending` / `sent` / `not_found`; ручного повтора (`RetryMessageRequest`) нет.
 - [x] AccountAdmin: чтение и замена `roles` (string[]); allowlist в `accounts.roles`: `identity.owner`, `identity.admin`, `folio.admin`, `folio.viewer`, `fit.admin`, `fit.viewer`, `billing.admin`, `billing.viewer`; claim ролей в токене.
 - [x] `StaffAuthorizationService.GetAccessContext` (только Identity admission/session/UV, без product permissions).
-- [x] Формат типа события `<домен>.<событие>.v<N>`, например `elwark.identity.account.deleted.v1`.
+- [x] Формат типа события `<домен>.<событие>.v<N>`, например `elwark.identity.account.deleted.v1`. Решение владельца 2026-12-07: добавлено событие разблокировки `elwark.identity.account.enabled.v1` (парное к `elwark.identity.account.disabled.v1`), `AccountEvent.enabled = 9`; публикуется атомарно при ручной разблокировке сотрудником, подписчик вправе игнорировать, идемпотентность по `event_id`, порядок по `account_revision`.
 - [x] `elwark.folio.admin.v1` под задачу 07 Folio (лицензии, подарки, релизы, feature flags, overview); админ-API Folio сразу gRPC. `product_account_service.proto` сверен на K1.1 с границей Identity и удалён (аккаунты и роли — Identity, лицензии аккаунта — фильтр `ListLicenses`; локальный бан продукта в список задачи 07 не входит).
 - [x] Подготовлены локальные схемы Billing по K1.4. Приёмка и выпуск ожидаются.
 
@@ -123,7 +123,7 @@
 
 Правило: изменение схемы → review владельца → release (тег) → PR обновления pin у потребителей.
 
-- [ ] Каждый PR схем содержит schema diff, semantic changelog и обновлённый вручную `docs/RPC.md`; семантическая проверка прав, значений и согласованности производителей с потребителями.
+- [ ] Каждый PR схем содержит schema diff, semantic changelog; семантическая проверка прав, значений и согласованности производителей с потребителями.
 - [ ] Изменения вносятся в текущий v1; обновление производителей и потребителей согласуется без обязательной параллельной поддержки старых форм.
 - [ ] PR обновления pin проверяет compile, unknown enum/oneof, deadlines/errors и тесты продукта.
 - [ ] Тег не перемещается. Безопасность развёртывания и обработка недоступных вызовов проверяются в M10 без требования поддерживать прежние формы схем.

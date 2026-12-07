@@ -7,19 +7,36 @@ import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Events.V1";
 
+service AccountEventsReceiverService {
+  rpc DeliverAccountEvent(DeliverAccountEventRequest) returns (DeliverAccountEventResponse);
+}
+
+enum DeliveryAckOutcome {
+  DELIVERY_ACK_OUTCOME_UNSPECIFIED = 0;
+  DELIVERY_ACK_OUTCOME_APPLIED = 1;
+  DELIVERY_ACK_OUTCOME_ALREADY_APPLIED = 2;
+  DELIVERY_ACK_OUTCOME_STALE_IGNORED = 3;
+}
+
 message AccountCreated {
   string display_name = 1;
   string locale = 2;
   string time_zone = 3;
 }
-message ProfileUpdated {
+
+message AccountUpdated {
   string display_name = 1;
   string locale = 2;
   string time_zone = 3;
   optional string avatar_uri = 4;
 }
+
 message AccountDisabled {}
+
 message AccountDeleted {}
+
+message AccountEnabled {}
+
 message AccountEvent {
   string event_id = 1;
   elwark.common.v1.AccountId account_id = 2;
@@ -27,24 +44,18 @@ message AccountEvent {
   google.protobuf.Timestamp occurred_at = 4;
   oneof event {
     AccountCreated created = 5;
-    ProfileUpdated profile_updated = 6;
+    AccountUpdated profile_updated = 6;
     AccountDisabled disabled = 7;
-    AccountDeleted deleted = 8;
+    AccountEnabled enabled = 8;
+    AccountDeleted deleted = 9;
   }
 }
-enum DeliveryAckOutcome {
-  DELIVERY_ACK_OUTCOME_UNSPECIFIED = 0;
-  DELIVERY_ACK_OUTCOME_APPLIED = 1;
-  DELIVERY_ACK_OUTCOME_ALREADY_APPLIED = 2;
-  DELIVERY_ACK_OUTCOME_STALE_IGNORED = 3;
-}
+
 message DeliverAccountEventRequest {
   AccountEvent event = 1;
 }
+
 message DeliverAccountEventResponse {
   string event_id = 1;
   DeliveryAckOutcome outcome = 2;
-}
-service AccountEventsReceiverService {
-  rpc DeliverAccountEvent(DeliverAccountEventRequest) returns (DeliverAccountEventResponse);
 }

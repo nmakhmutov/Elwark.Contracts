@@ -11,12 +11,16 @@ service StaffAuthorizationService {
   rpc GetAccessContext(GetAccessContextRequest) returns (GetAccessContextResponse);
 }
 
+message StaffSessionId {
+  bytes value = 1;
+}
+
 message GetAccessContextRequest {}
 
 message GetAccessContextResponse {
   bool admitted = 1;
   elwark.common.v1.AccountId account_id = 2;
-  elwark.common.v1.ResourceId staff_session_id = 3;
+  StaffSessionId staff_session_id = 3;
   bool user_verified = 4;
   google.protobuf.Timestamp user_verified_at = 5;
   google.protobuf.Timestamp session_expires_at = 6;

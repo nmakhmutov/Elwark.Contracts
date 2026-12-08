@@ -1,4 +1,5 @@
 syntax = "proto3";
+
 package elwark.billing.events.v1;
 
 import "elwark/billing/v1/checkout_service.proto";
@@ -6,25 +7,37 @@ import "elwark/common/v1/types.proto";
 import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Billing.Events.V1";
+
+service BillingEventsService {
+  rpc HandleBillingEvent(HandleBillingEventRequest) returns (HandleBillingEventResponse);
+}
+
 enum ReversalReason {
   REVERSAL_REASON_UNSPECIFIED = 0;
   REVERSAL_REASON_REFUND = 1;
   REVERSAL_REASON_CHARGEBACK = 2;
 }
+
+message BillingEventId {
+  bytes value = 1;
+}
+
 message PurchaseCompleted {
-  elwark.common.v1.ResourceId event_id = 1;
-  elwark.common.v1.ResourceId order_id = 2;
+  BillingEventId event_id = 1;
+  elwark.billing.v1.OrderId order_id = 2;
   elwark.common.v1.AccountId account_id = 3;
-  string sku = 4;
+  elwark.billing.v1.SkuId sku = 4;
   repeated elwark.billing.v1.Attribute attributes = 5;
   int64 amount_minor = 6;
   string currency = 7;
 }
+
 message PurchaseReversed {
-  elwark.common.v1.ResourceId event_id = 1;
-  elwark.common.v1.ResourceId order_id = 2;
+  BillingEventId event_id = 1;
+  elwark.billing.v1.OrderId order_id = 2;
   ReversalReason reason = 3;
 }
+
 message HandleBillingEventRequest {
   string event_type = 1;
   google.protobuf.Timestamp occurred_at = 2;
@@ -33,9 +46,7 @@ message HandleBillingEventRequest {
     PurchaseReversed reversed = 4;
   }
 }
+
 message HandleBillingEventResponse {
-  elwark.common.v1.ResourceId event_id = 1;
-}
-service BillingEventsService {
-  rpc HandleBillingEvent(HandleBillingEventRequest) returns (HandleBillingEventResponse);
+  BillingEventId event_id = 1;
 }

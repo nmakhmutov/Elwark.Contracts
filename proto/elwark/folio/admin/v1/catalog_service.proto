@@ -20,13 +20,11 @@ message ListProductsRequest {
 
 message ListProductsResponse {
   repeated Product items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message GetProductRequest {
-  string product_id = 1;
+  elwark.common.v1.ProductId product_id = 1;
 }
 
 message GetProductResponse {
@@ -34,7 +32,7 @@ message GetProductResponse {
 }
 
 message UpdateProductRequest {
-  string product_id = 1;
+  elwark.common.v1.ProductId product_id = 1;
   ProductPatch patch = 2;
   google.protobuf.FieldMask fields = 3;
   elwark.common.v1.MutationContext mutation = 4;

@@ -18,18 +18,16 @@ service LicenseGroupService {
 
 message ListGroupsRequest {
   elwark.common.v1.PageRequest page = 1;
-  optional string product_id = 2;
+  optional elwark.common.v1.ProductId product_id = 2;
 }
 
 message ListGroupsResponse {
   repeated LicenseGroup items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message GetGroupRequest {
-  elwark.common.v1.ResourceId group_id = 1;
+  LicenseGroupId group_id = 1;
 }
 
 message GetGroupResponse {
@@ -37,7 +35,7 @@ message GetGroupResponse {
 }
 
 message CreateGroupRequest {
-  string product_id = 1;
+  elwark.common.v1.ProductId product_id = 1;
   string name = 2;
   elwark.common.v1.MutationContext mutation = 3;
 }
@@ -47,7 +45,7 @@ message CreateGroupResponse {
 }
 
 message UpdateGroupRequest {
-  elwark.common.v1.ResourceId group_id = 1;
+  LicenseGroupId group_id = 1;
   string name = 2;
   repeated GroupRule rules = 3;
   google.protobuf.FieldMask fields = 4;
@@ -59,7 +57,7 @@ message UpdateGroupResponse {
 }
 
 message DeleteGroupRequest {
-  elwark.common.v1.ResourceId group_id = 1;
+  LicenseGroupId group_id = 1;
   elwark.common.v1.MutationContext mutation = 2;
 }
 

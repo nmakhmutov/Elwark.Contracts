@@ -29,13 +29,11 @@ message ListLicensesRequest {
 
 message ListLicensesResponse {
   repeated LicenseSummary items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message GetLicenseRequest {
-  elwark.common.v1.ResourceId license_id = 1;
+  LicenseId license_id = 1;
 }
 
 message GetLicenseResponse {
@@ -44,7 +42,7 @@ message GetLicenseResponse {
 
 message IssueGiftRequest {
   elwark.common.v1.AccountId recipient_account_id = 1;
-  string product_id = 2;
+  elwark.common.v1.ProductId product_id = 2;
   int32 major_version = 3;
   optional int32 seats = 4;
   elwark.common.v1.MutationContext mutation = 5;
@@ -55,7 +53,7 @@ message IssueGiftResponse {
 }
 
 message RevokeLicenseRequest {
-  elwark.common.v1.ResourceId license_id = 1;
+  LicenseId license_id = 1;
   elwark.common.v1.MutationContext mutation = 2;
 }
 
@@ -64,8 +62,8 @@ message RevokeLicenseResponse {
 }
 
 message AssignLicenseGroupRequest {
-  elwark.common.v1.ResourceId license_id = 1;
-  elwark.common.v1.ResourceId group_id = 2;
+  LicenseId license_id = 1;
+  LicenseGroupId group_id = 2;
   elwark.common.v1.MutationContext mutation = 3;
 }
 
@@ -74,19 +72,17 @@ message AssignLicenseGroupResponse {
 }
 
 message ListFeatureOverridesRequest {
-  elwark.common.v1.ResourceId license_id = 1;
+  LicenseId license_id = 1;
   elwark.common.v1.PageRequest page = 2;
 }
 
 message ListFeatureOverridesResponse {
   repeated FeatureOverride items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message SetFeatureOverrideRequest {
-  elwark.common.v1.ResourceId license_id = 1;
+  LicenseId license_id = 1;
   FeatureOverride override = 2;
   elwark.common.v1.MutationContext mutation = 3;
 }
@@ -96,8 +92,8 @@ message SetFeatureOverrideResponse {
 }
 
 message ClearFeatureOverrideRequest {
-  elwark.common.v1.ResourceId license_id = 1;
-  string flag_id = 2;
+  LicenseId license_id = 1;
+  FeatureFlagId flag_id = 2;
   elwark.common.v1.MutationContext mutation = 3;
 }
 
@@ -106,7 +102,7 @@ message ClearFeatureOverrideResponse {
 }
 
 message PreviewFeatureAccessRequest {
-  elwark.common.v1.ResourceId license_id = 1;
+  LicenseId license_id = 1;
   string version = 2;
   optional string channel = 3;
 }
@@ -116,13 +112,11 @@ message PreviewFeatureAccessResponse {
 }
 
 message ListLicenseDevicesRequest {
-  elwark.common.v1.ResourceId license_id = 1;
+  LicenseId license_id = 1;
   elwark.common.v1.PageRequest page = 2;
 }
 
 message ListLicenseDevicesResponse {
   repeated LicenseDeviceSummary items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }

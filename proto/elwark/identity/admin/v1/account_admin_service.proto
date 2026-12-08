@@ -28,9 +28,7 @@ message ListAccountsRequest {
 
 message ListAccountsResponse {
   repeated AdminAccount items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message GetAccountRequest {
@@ -86,14 +84,12 @@ message ListExternalIdentitiesRequest {
 
 message ListExternalIdentitiesResponse {
   repeated ExternalIdentitySummary items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message UnlinkExternalIdentityRequest {
   elwark.common.v1.AccountId account_id = 1;
-  elwark.common.v1.ResourceId identity_id = 2;
+  ExternalIdentityId identity_id = 2;
   elwark.common.v1.MutationContext mutation = 3;
 }
 

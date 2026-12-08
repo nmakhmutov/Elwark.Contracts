@@ -1,21 +1,43 @@
 syntax = "proto3";
+
 package elwark.billing.v1;
 
 import "elwark/common/v1/types.proto";
 import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Billing.V1";
+
+service CheckoutService {
+  rpc ListOffers(ListOffersRequest) returns (ListOffersResponse);
+  rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
+  rpc GetCheckout(GetCheckoutRequest) returns (GetCheckoutResponse);
+}
+
+message CheckoutId {
+  bytes value = 1;
+}
+
+message OrderId {
+  bytes value = 1;
+}
+
+message SkuId {
+  string value = 1;
+}
+
 message Attribute {
   string key = 1;
   string value = 2;
 }
+
 message Offer {
-  string product = 1;
-  string sku = 2;
+  elwark.common.v1.ProductId product_id = 1;
+  SkuId sku = 2;
   int64 amount_minor = 3;
   string currency = 4;
   repeated Attribute attributes = 5;
 }
+
 enum CheckoutStatus {
   CHECKOUT_STATUS_UNSPECIFIED = 0;
   CHECKOUT_STATUS_PENDING = 1;
@@ -23,37 +45,38 @@ enum CheckoutStatus {
   CHECKOUT_STATUS_EXPIRED = 3;
   CHECKOUT_STATUS_FAILED = 4;
 }
+
 message ListOffersRequest {
-  string product = 1;
+  elwark.common.v1.ProductId product_id = 1;
   optional string country = 2;
   elwark.common.v1.PageRequest page = 3;
 }
+
 message ListOffersResponse {
   repeated Offer offers = 1;
-  bool has_more = 2;
+  optional string next_token = 2;
 }
+
 message CreateCheckoutRequest {
   elwark.common.v1.AccountId account_id = 1;
-  string sku = 2;
+  SkuId sku = 2;
   string idempotency_key = 3;
   string return_url = 4;
 }
+
 message CreateCheckoutResponse {
-  elwark.common.v1.ResourceId checkout_id = 1;
+  CheckoutId checkout_id = 1;
   string url = 2;
   google.protobuf.Timestamp expires_at = 3;
 }
+
 message GetCheckoutRequest {
   elwark.common.v1.AccountId account_id = 1;
-  elwark.common.v1.ResourceId checkout_id = 2;
+  CheckoutId checkout_id = 2;
 }
+
 message GetCheckoutResponse {
   CheckoutStatus status = 1;
   optional string url = 2;
   google.protobuf.Timestamp expires_at = 3;
-}
-service CheckoutService {
-  rpc ListOffers(ListOffersRequest) returns (ListOffersResponse);
-  rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
-  rpc GetCheckout(GetCheckoutRequest) returns (GetCheckoutResponse);
 }

@@ -34,13 +34,11 @@ message ListClientsRequest {
 
 message ListClientsResponse {
   repeated ClientSummary items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message GetClientRequest {
-  string client_id = 1;
+  ClientId client_id = 1;
 }
 
 message GetClientResponse {

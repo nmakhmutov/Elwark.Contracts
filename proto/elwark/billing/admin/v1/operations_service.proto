@@ -1,145 +1,12 @@
 syntax = "proto3";
+
 package elwark.billing.admin.v1;
 
 import "elwark/billing/v1/checkout_service.proto";
 import "elwark/common/v1/types.proto";
 
 option csharp_namespace = "Elwark.Contracts.Billing.Admin.V1";
-message AdminOffer {
-  string sku = 1;
-  string product = 2;
-  repeated elwark.billing.v1.Attribute attributes = 3;
-  bool active = 4;
-  int64 revision = 5;
-}
-message OfferPrice {
-  elwark.common.v1.ResourceId price_id = 1;
-  string sku = 2;
-  int64 amount_minor = 3;
-  string currency = 4;
-  optional string country = 5;
-  bool active = 6;
-  int64 revision = 7;
-  repeated ProviderBinding bindings = 8;
-}
-message ProviderBinding {
-  string provider_code = 1;
-  string provider_item = 2;
-  bool active = 3;
-  int32 priority = 4;
-}
-message Provider {
-  string code = 1;
-  bool enabled = 2;
-  int32 priority = 3;
-  repeated string currencies = 4;
-}
-message Order {
-  elwark.common.v1.ResourceId order_id = 1;
-  elwark.common.v1.AccountId account_id = 2;
-  string sku = 3;
-  int64 amount_minor = 4;
-  string currency = 5;
-  string status = 6;
-  repeated elwark.billing.v1.Attribute attributes = 7;
-  string provider_code = 8;
-  string provider_item = 9;
-  elwark.common.v1.ResourceId price_id = 10;
-  optional string provider_order_id = 11;
-}
-message PaymentEvent {
-  elwark.common.v1.ResourceId event_id = 1;
-  elwark.common.v1.ResourceId order_id = 2;
-  string status = 3;
-}
-message ListOffersRequest {
-  elwark.common.v1.PageRequest page = 1;
-}
-message ListOffersResponse {
-  repeated AdminOffer offers = 1;
-  bool has_more = 2;
-}
-message SetOfferRequest {
-  elwark.common.v1.MutationContext mutation = 1;
-  AdminOffer offer = 2;
-}
-message SetOfferResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
-}
-message DeleteOfferRequest {
-  elwark.common.v1.MutationContext mutation = 1;
-  string sku = 2;
-}
-message DeleteOfferResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
-}
-message ListPricesRequest {
-  elwark.common.v1.PageRequest page = 1;
-  optional string sku = 2;
-  optional string provider_code = 3;
-  optional string provider_item = 4;
-  optional bool active = 5;
-}
-message ListPricesResponse {
-  repeated OfferPrice prices = 1;
-  bool has_more = 2;
-}
-message SetPriceRequest {
-  elwark.common.v1.MutationContext mutation = 1;
-  OfferPrice price = 2;
-}
-message SetPriceResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
-}
-message DeletePriceRequest {
-  elwark.common.v1.MutationContext mutation = 1;
-  elwark.common.v1.ResourceId price_id = 2;
-}
-message DeletePriceResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
-}
-message ListProvidersRequest {
-  elwark.common.v1.PageRequest page = 1;
-}
-message ListProvidersResponse {
-  repeated Provider providers = 1;
-  bool has_more = 2;
-}
-message SetProviderRequest {
-  elwark.common.v1.MutationContext mutation = 1;
-  Provider provider = 2;
-}
-message SetProviderResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
-}
-message ListOrdersRequest {
-  elwark.common.v1.PageRequest page = 1;
-}
-message ListOrdersResponse {
-  repeated Order orders = 1;
-  bool has_more = 2;
-}
-message GetOrderRequest {
-  elwark.common.v1.ResourceId order_id = 1;
-}
-message GetOrderResponse {
-  Order order = 1;
-}
-message ListPaymentEventsRequest {
-  elwark.common.v1.PageRequest page = 1;
-  elwark.common.v1.ResourceId order_id = 2;
-}
-message ListPaymentEventsResponse {
-  repeated PaymentEvent events = 1;
-  bool has_more = 2;
-}
-message RefundOrderRequest {
-  elwark.common.v1.MutationContext mutation = 1;
-  elwark.common.v1.ResourceId order_id = 2;
-}
-message RefundOrderResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
-}
+
 service OperationsService {
   rpc ListOffers(ListOffersRequest) returns (ListOffersResponse);
   rpc SetOffer(SetOfferRequest) returns (SetOfferResponse);
@@ -153,4 +20,181 @@ service OperationsService {
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
   rpc ListPaymentEvents(ListPaymentEventsRequest) returns (ListPaymentEventsResponse);
   rpc RefundOrder(RefundOrderRequest) returns (RefundOrderResponse);
+}
+
+message PriceId {
+  bytes value = 1;
+}
+
+message PaymentEventId {
+  bytes value = 1;
+}
+
+message ProviderId {
+  string value = 1;
+}
+
+message AdminOffer {
+  elwark.billing.v1.SkuId sku = 1;
+  elwark.common.v1.ProductId product_id = 2;
+  repeated elwark.billing.v1.Attribute attributes = 3;
+  bool active = 4;
+  int64 revision = 5;
+}
+
+message OfferPrice {
+  PriceId price_id = 1;
+  elwark.billing.v1.SkuId sku = 2;
+  int64 amount_minor = 3;
+  string currency = 4;
+  optional string country = 5;
+  bool active = 6;
+  int64 revision = 7;
+  repeated ProviderBinding bindings = 8;
+}
+
+message ProviderBinding {
+  ProviderId provider_id = 1;
+  string provider_item = 2;
+  bool active = 3;
+  int32 priority = 4;
+}
+
+message Provider {
+  ProviderId provider_id = 1;
+  bool enabled = 2;
+  int32 priority = 3;
+  repeated string currencies = 4;
+}
+
+message Order {
+  elwark.billing.v1.OrderId order_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  elwark.billing.v1.SkuId sku = 3;
+  int64 amount_minor = 4;
+  string currency = 5;
+  string status = 6;
+  repeated elwark.billing.v1.Attribute attributes = 7;
+  ProviderId provider_id = 8;
+  string provider_item = 9;
+  PriceId price_id = 10;
+  optional string provider_order_id = 11;
+}
+
+message PaymentEvent {
+  PaymentEventId event_id = 1;
+  elwark.billing.v1.OrderId order_id = 2;
+  string status = 3;
+}
+
+message ListOffersRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListOffersResponse {
+  repeated AdminOffer offers = 1;
+  optional string next_token = 2;
+}
+
+message SetOfferRequest {
+  elwark.common.v1.MutationContext mutation = 1;
+  AdminOffer offer = 2;
+}
+
+message SetOfferResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message DeleteOfferRequest {
+  elwark.common.v1.MutationContext mutation = 1;
+  elwark.billing.v1.SkuId sku = 2;
+}
+
+message DeleteOfferResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message ListPricesRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional elwark.billing.v1.SkuId sku = 2;
+  optional ProviderId provider_id = 3;
+  optional string provider_item = 4;
+  optional bool active = 5;
+}
+
+message ListPricesResponse {
+  repeated OfferPrice prices = 1;
+  optional string next_token = 2;
+}
+
+message SetPriceRequest {
+  elwark.common.v1.MutationContext mutation = 1;
+  OfferPrice price = 2;
+}
+
+message SetPriceResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message DeletePriceRequest {
+  elwark.common.v1.MutationContext mutation = 1;
+  PriceId price_id = 2;
+}
+
+message DeletePriceResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message ListProvidersRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListProvidersResponse {
+  repeated Provider providers = 1;
+  optional string next_token = 2;
+}
+
+message SetProviderRequest {
+  elwark.common.v1.MutationContext mutation = 1;
+  Provider provider = 2;
+}
+
+message SetProviderResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
+}
+
+message ListOrdersRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListOrdersResponse {
+  repeated Order orders = 1;
+  optional string next_token = 2;
+}
+
+message GetOrderRequest {
+  elwark.billing.v1.OrderId order_id = 1;
+}
+
+message GetOrderResponse {
+  Order order = 1;
+}
+
+message ListPaymentEventsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  elwark.billing.v1.OrderId order_id = 2;
+}
+
+message ListPaymentEventsResponse {
+  repeated PaymentEvent events = 1;
+  optional string next_token = 2;
+}
+
+message RefundOrderRequest {
+  elwark.common.v1.MutationContext mutation = 1;
+  elwark.billing.v1.OrderId order_id = 2;
+}
+
+message RefundOrderResponse {
+  elwark.common.v1.MutationReceipt receipt = 1;
 }

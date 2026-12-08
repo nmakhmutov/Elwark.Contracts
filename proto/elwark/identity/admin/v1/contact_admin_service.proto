@@ -18,7 +18,5 @@ message ListContactPointsRequest {
 
 message ListContactPointsResponse {
   repeated ContactPoint items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }

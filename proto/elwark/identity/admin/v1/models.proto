@@ -8,6 +8,30 @@ import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
 
+message ContactPointId {
+  bytes value = 1;
+}
+
+message ExternalIdentityId {
+  bytes value = 1;
+}
+
+message PasskeyCredentialId {
+  bytes value = 1;
+}
+
+message ApplicationId {
+  string value = 1;
+}
+
+message WorkerInstanceId {
+  string value = 1;
+}
+
+message ClientId {
+  string value = 1;
+}
+
 message AdminAccount {
   elwark.common.v1.AccountId account_id = 1;
   string display_name = 2;
@@ -22,6 +46,7 @@ message AdminAccount {
   optional string block_reason = 11;
   int64 revision = 12;
 }
+
 message AccountProfilePatch {
   string display_name = 1;
   optional string first_name = 2;
@@ -30,8 +55,9 @@ message AccountProfilePatch {
   string time_zone = 5;
   optional string avatar_uri = 6;
 }
+
 message ContactPoint {
-  elwark.common.v1.ResourceId contact_id = 1;
+  ContactPointId contact_id = 1;
   string channel_code = 2;
   string address = 3;
   bool verified = 4;
@@ -40,21 +66,24 @@ message ContactPoint {
   string delivery_state = 7;
   int64 revision = 8;
 }
+
 message ExternalIdentitySummary {
-  elwark.common.v1.ResourceId identity_id = 1;
+  ExternalIdentityId identity_id = 1;
   string provider_code = 2;
   google.protobuf.Timestamp linked_at = 3;
 }
+
 message PasskeySummary {
-  elwark.common.v1.ResourceId credential_id = 1;
+  PasskeyCredentialId credential_id = 1;
   string name = 2;
   google.protobuf.Timestamp created_at = 3;
   google.protobuf.Timestamp last_used_at = 4;
 }
+
 message MessageRequestSummary {
-  elwark.common.v1.ResourceId message_id = 1;
+  elwark.identity.messaging.v1.MessageId message_id = 1;
   elwark.common.v1.AccountId account_id = 2;
-  string application_id = 3;
+  ApplicationId application_id = 3;
   string channel_code = 4;
   elwark.identity.messaging.v1.MessageStatus status = 5;
   int32 attempts = 6;
@@ -62,19 +91,22 @@ message MessageRequestSummary {
   google.protobuf.Timestamp scheduled_at = 8;
   google.protobuf.Timestamp processed_at = 9;
 }
+
 message AccountRoles {
   elwark.common.v1.AccountId account_id = 1;
   repeated string roles = 2;
   int64 revision = 3;
 }
+
 message WorkerSummary {
-  string instance_id = 1;
+  WorkerInstanceId instance_id = 1;
   bool leader = 2;
   google.protobuf.Timestamp heartbeat_at = 3;
   string state = 4;
 }
+
 message ClientSummary {
-  string client_id = 1;
+  ClientId client_id = 1;
   string display_name = 2;
   repeated string permissions = 3;
   repeated string redirect_uris = 4;

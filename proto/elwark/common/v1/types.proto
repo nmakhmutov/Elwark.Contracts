@@ -7,36 +7,50 @@ import "google/protobuf/timestamp.proto";
 option csharp_namespace = "Elwark.Contracts.Common.V1";
 
 message AccountId {
+  int64 value = 1;
+}
+
+message OperationId {
+  bytes value = 1;
+}
+
+message MutationId {
   string value = 1;
 }
-message ResourceId {
+
+message ProductId {
   string value = 1;
 }
+
 message LocalDate {
   int32 year = 1;
   int32 month = 2;
   int32 day = 3;
 }
+
 message PageRequest {
-  int32 page = 1;
-  int32 page_size = 2;
-  string query = 3;
+  optional string token = 1;
+  int32 limit = 2;
 }
+
 message MutationContext {
-  string mutation_id = 1;
+  MutationId mutation_id = 1;
   optional int64 expected_revision = 2;
   string reason = 3;
 }
+
 message MutationReceipt {
-  elwark.common.v1.ResourceId operation_id = 1;
+  OperationId operation_id = 1;
   int64 revision = 2;
   google.protobuf.Timestamp completed_at = 3;
   bool replayed = 4;
 }
+
 message FieldViolation {
   string field = 1;
   string rule = 2;
 }
+
 message ErrorDetail {
   string code = 1;
   string trace_id = 2;

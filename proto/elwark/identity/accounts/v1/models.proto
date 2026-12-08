@@ -12,6 +12,7 @@ enum AccountState {
   ACCOUNT_STATE_DISABLED = 2;
   ACCOUNT_STATE_DELETED = 3;
 }
+
 message AccountSummary {
   elwark.common.v1.AccountId account_id = 1;
   string display_name = 2;
@@ -20,10 +21,12 @@ message AccountSummary {
   string time_zone = 5;
   AccountState state = 6;
 }
+
 message AccountLookupResult {
   elwark.common.v1.AccountId account_id = 1;
   optional AccountSummary account = 2;
 }
+
 message AccountDeliveryState {
   elwark.common.v1.AccountId account_id = 1;
   AccountState state = 2;

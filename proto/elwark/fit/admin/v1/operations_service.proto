@@ -20,19 +20,17 @@ service OperationsService {
 message ListConnectionsRequest {
   elwark.common.v1.PageRequest page = 1;
   optional elwark.common.v1.AccountId account_id = 2;
-  optional string provider_id = 3;
+  optional ProviderId provider_id = 3;
   optional string state = 4;
 }
 
 message ListConnectionsResponse {
   repeated ConnectionStatus items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message GetConnectionRequest {
-  elwark.common.v1.ResourceId connection_id = 1;
+  ConnectionId connection_id = 1;
 }
 
 message GetConnectionResponse {
@@ -41,7 +39,7 @@ message GetConnectionResponse {
 
 message ListSyncJobsRequest {
   elwark.common.v1.PageRequest page = 1;
-  optional elwark.common.v1.ResourceId connection_id = 2;
+  optional ConnectionId connection_id = 2;
   optional elwark.common.v1.AccountId account_id = 3;
   optional string status = 4;
   elwark.common.v1.LocalDate from = 5;
@@ -50,13 +48,11 @@ message ListSyncJobsRequest {
 
 message ListSyncJobsResponse {
   repeated SyncJobStatus items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message GetSyncJobRequest {
-  elwark.common.v1.ResourceId job_id = 1;
+  SyncJobId job_id = 1;
 }
 
 message GetSyncJobResponse {
@@ -64,7 +60,7 @@ message GetSyncJobResponse {
 }
 
 message RetrySyncJobRequest {
-  elwark.common.v1.ResourceId job_id = 1;
+  SyncJobId job_id = 1;
   int64 connection_revision = 2;
   elwark.common.v1.MutationContext mutation = 3;
 }
@@ -80,7 +76,7 @@ message ListProvidersResponse {
 }
 
 message GetProviderRequest {
-  string provider_id = 1;
+  ProviderId provider_id = 1;
 }
 
 message GetProviderResponse {

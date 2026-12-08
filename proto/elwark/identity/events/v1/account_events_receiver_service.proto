@@ -18,6 +18,10 @@ enum DeliveryAckOutcome {
   DELIVERY_ACK_OUTCOME_STALE_IGNORED = 3;
 }
 
+message AccountEventId {
+  bytes value = 1;
+}
+
 message AccountCreated {
   string display_name = 1;
   string locale = 2;
@@ -38,7 +42,7 @@ message AccountDeleted {}
 message AccountEnabled {}
 
 message AccountEvent {
-  string event_id = 1;
+  AccountEventId event_id = 1;
   elwark.common.v1.AccountId account_id = 2;
   int64 account_revision = 3;
   google.protobuf.Timestamp occurred_at = 4;
@@ -56,6 +60,6 @@ message DeliverAccountEventRequest {
 }
 
 message DeliverAccountEventResponse {
-  string event_id = 1;
+  AccountEventId event_id = 1;
   DeliveryAckOutcome outcome = 2;
 }

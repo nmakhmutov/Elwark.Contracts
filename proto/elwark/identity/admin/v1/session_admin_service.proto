@@ -29,14 +29,12 @@ message ListPasskeysRequest {
 
 message ListPasskeysResponse {
   repeated PasskeySummary items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
+  optional string next_token = 2;
 }
 
 message RevokePasskeyRequest {
   elwark.common.v1.AccountId account_id = 1;
-  elwark.common.v1.ResourceId credential_id = 2;
+  PasskeyCredentialId credential_id = 2;
   elwark.common.v1.MutationContext mutation = 3;
 }
 

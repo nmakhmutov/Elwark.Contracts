@@ -12,7 +12,7 @@
 
 ## AccountRead перед первым выпуском
 
-По решению владельца от 4 декабря 2026 года в подготовленной схеме удалены только `AccountSummary.revision = 7` и `AccountDeliveryState.revision = 3`. В текущей схеме резервов нет, `available_channels = 3`. Таблицы исходного среза ниже — исторический инвентарь M00, а не описание текущих номеров и полей. Текущий профиль отражает подтверждённые записи PostgreSQL. Identity защищает конкурирующие обновления по исходному `xmin` и новые строки ограничениями уникальности. Read-запросы не выделяют ревизию и не меняют данные. Решением владельца от 8 декабря 2026 года ревизии удалены во всех контрактах: `AccountEvent.account_revision` удалено (подписчик упорядочивает события одного аккаунта по `updated_at` — `UpdatedAt` аккаунта, строго возрастающему по аккаунту; номера полей `AccountEvent` перенумерованы: `updated_at = 3`, `event` — 4–8), `MutationContext.expected_revision` заменено на `optional google.protobuf.Timestamp revision` (отсутствие — без проверки, несовпадение — `ABORTED`), `MutationReceipt.revision` — на `google.protobuf.Timestamp updated_at`, `MutationReceipt.completed_at` удалено (`replayed = 3`), остальные `revision` в сущностях и ответах — на `updated_at`, `connection_revision` остаётся полем-предусловием типа `Timestamp` с тем же номером. `revision` — метка времени `updated_at`, которую клиент видел при чтении; счётчика нет; несовпадение → ABORTED. Строки таблиц ниже с `revision` у удалённых или переименованных полей — исторический инвентарь M00.
+По решению владельца от 4 декабря 2026 года в подготовленной схеме удалены только `AccountSummary.revision = 7` и `AccountDeliveryState.revision = 3`. В текущей схеме резервов нет, `available_channels = 3`. Таблицы исходного среза ниже — исторический инвентарь M00, а не описание текущих номеров и полей. Текущий профиль отражает подтверждённые записи PostgreSQL. Identity защищает конкурирующие обновления `Account` и `ContactPoint` токеном конкурентности `updated_at` (его значение — единственная метка свежести; `xmin` для этих сущностей не используется), а новые строки — ограничениями уникальности. Read-запросы не выделяют ревизию и не меняют данные. `updated_at` аккаунта продвигается при любом изменении самого аккаунта или его контактов и внешних идентичностей (добавление, удаление, смена адреса, подтверждение и выбор основного контакта, привязка и отвязка внешней идентичности); изменение, не порождающее событие, продвигает метку без события. Решением владельца от 8 декабря 2026 года ревизии удалены во всех контрактах: `AccountEvent.account_revision` удалено (подписчик упорядочивает события одного аккаунта по `updated_at` — `UpdatedAt` аккаунта, строго возрастающему по аккаунту; номера полей `AccountEvent` перенумерованы: `updated_at = 3`, `event` — 4–8), `MutationContext.expected_revision` заменено на `optional google.protobuf.Timestamp revision` (отсутствие — без проверки, несовпадение — `ABORTED`), `MutationReceipt.revision` — на `google.protobuf.Timestamp updated_at`, `MutationReceipt.completed_at` удалено (`replayed = 3`), остальные `revision` в сущностях и ответах — на `updated_at`, `connection_revision` остаётся полем-предусловием типа `Timestamp` с тем же номером. `revision` — метка времени `updated_at`, которую клиент видел при чтении; счётчика нет; несовпадение → ABORTED. Строки таблиц ниже с `revision` у удалённых или переименованных полей — исторический инвентарь M00.
 
 | Метод | Допуск и выдача | Deadline |
 | --- | --- | --- |
@@ -48,7 +48,7 @@
 
 | Код | Граница |
 | --- | --- |
-| `IR`, `PR` | `IR` — Identity AccountRead получает проверенный AccountId от зарегистрированного продукта; `PR` — доверенный продукт получает только текущий безопасный общий профиль/state и коды каналов из разрешённой выборки. Email, телефон, `ProviderKey`, роли и продуктовые баны не выдаются. Потребитель получает текущее состояние, а EF Identity проверяет конкурирующие обновления по исходному `xmin` внутри сервиса. Конкретный вызывающий сценарий по методу сверяется в карте. |
+| `IR`, `PR` | `IR` — Identity AccountRead получает проверенный AccountId от зарегистрированного продукта; `PR` — доверенный продукт получает только текущий безопасный общий профиль/state и коды каналов из разрешённой выборки. Email, телефон, `ProviderKey`, роли и продуктовые баны не выдаются. Потребитель получает текущее состояние, а EF Identity проверяет конкурирующие обновления токеном конкурентности `updated_at` внутри сервиса. Конкретный вызывающий сценарий по методу сверяется в карте. |
 | `IA`, `BI` | `IA` — Identity.Api получает admin/authorization запрос доверенного backend; `BI` — сервер Backoffice для Identity-раздела получает разрешённый минимум. Адрес только через `ContactAdminService.ListContactPoints` в авторизованном Identity-представлении; остальные пути, продуктовые DTO, аудит и логи исключены. |
 | `FO`, `FA`, `BA` | `FO` — Folio admin; `FA` — Fit Operations; `BA` — Backoffice.Server под локальными правами продукта. Folio допускает метаданные лицензии/флагов/релизов без адресов, ключей, токенов и сырых платёжных данных. Fit допускает безопасные операционные метаданные без health values, сырых DTO и Google credentials. BFF отдельно выбирает поля браузерного ответа. |
 | `EV`, `EW` | `EV` — технически настроенный подписчик видит только тип и разрешённые поля своего события. `EW` — Identity.Worker получает ID и ACK; продуктовый purge status не выдаётся. |
@@ -100,7 +100,7 @@
 | G-BASE | Contracts и владельцы API — семантическая валидация общих типов по операциям, пределы размеров, first-write/replay, field mask paths и unsafe values, safe codes, deadlines. Базовые сроки из каталога §9: read 2 с, batch/enqueue/event 3 с, mutation 5 с, Authorize 2 с. Точный контракт метода — K1.1. |
 | G-READ | Identity/Contracts, затем Folio/Fit — безопасная выдача профиля/state, отсутствие/недоступность отдельных аккаунтов, локальная принадлежность и словари каналов/поиска. Каталог указывает `identity.accounts.read`. Для Fit подтверждён `GetAccount`, дополнительные методы требуют проверки конкретного вызывающего сценария и регистрации. M01/M03/H1–H2. |
 | G-ADMIN | Identity/Backoffice/Contracts — применить принятую политику staff-операций выше. Убрать legacy application filters и staff profile patch, определить безопасную выборку и адресные фильтры. Чтение и замена `roles` объявляются в K1.1 по allowlist §2.3. Форма отдельных проверок доступа и защиты последнего владельца и доказательства выполнения — K1.1/I6/I7/B3. |
-| G-MSG | Identity/Contracts и продукты — новый ready content (email subject/text/optional html), точные пределы тела/ключа, channel policy и безопасные метаданные очереди. `scheduled_at` обязателен для новой записи; незаданное/невалидное время → `INVALID_ARGUMENT`, дата ≤ now доступна сразу. Повтор принятого caller/key игнорирует новое тело, дату и AccountId. Cleanup после success или пятой ошибки освобождает ключ. Три целевых результата `pending`, `sent`, `not_found` вычисляются по наличию строки и `ProcessedAt`. В B3 читаются безопасные метаданные и агрегаты текущей очереди. После очистки история состояния недоступна. Тела, адреса, секреты, ручная отмена/повтор и reconciliation исключены. Форма ответа и wire-значения — K1.1/I7/B3. M01/M04/M08/M09. |
+| G-MSG | Identity/Contracts и продукты — новый ready content (email subject/text/optional html), точные пределы тела/ключа, channel policy и безопасные метаданные очереди. `scheduled_at` обязателен для новой записи; незаданное/невалидное время → `INVALID_ARGUMENT`, дата ≤ now доступна сразу. Повтор принятого caller/key игнорирует новое тело, дату и AccountId. Реализация Identity: `EnqueueMessageRequest.ToDomain` намеренно переводит неверный `account_id` (нулевой, отрицательный, отсутствующий) и `scheduled_at` вне допустимого диапазона Timestamp в `null`, а не бросает ошибку преобразования; обработчик команды отклоняет оба случая одним и тем же `INVALID_ARGUMENT` как отсутствующие значения. Cleanup после success или пятой ошибки освобождает ключ. Три целевых результата `pending`, `sent`, `not_found` вычисляются по наличию строки и `ProcessedAt`. В B3 читаются безопасные метаданные и агрегаты текущей очереди. После очистки история состояния недоступна. Тела, адреса, секреты, ручная отмена/повтор и reconciliation исключены. Форма ответа и wire-значения — K1.1/I7/B3. M01/M04/M08/M09. |
 | G-EVENT | Identity/Contracts/подписчики — `<домен>.<событие>.v<N>`, проверка unset/unknown case, безопасные поля и per-receiver scopes. Identity владеет событиями. `AccountDeleted` предназначен Folio, Fit и Billing после решения L0. До него Billing не обрабатывает событие и ничего не стирает. ACK подтверждает устойчивый приём или применение, физическая очистка проверяется отдельно. Backoffice не подписывается. Для `AccountCreated`, `AccountUpdated`, `AccountDisabled`, `AccountEnabled` обязательные продуктовые подписчики не подтверждены. `AccountEnabled` (`elwark.identity.account.enabled.v1`, парный к `elwark.identity.account.disabled.v1`) Identity публикует атомарно с ручной разблокировкой входа сотрудником; подписчик вправе его игнорировать; доставка идемпотентна по `event_id` и упорядочивается по `updated_at`, как и остальные события. `StaffGrantChanged` не существует. M01/M05. [BILL-12][billing]. |
 | G-STAFF | Identity/Backoffice/Contracts — `AuthorizeOperation` черновика использует scope `identity.staff.authorize` из каталога §5. Отдельный целевой `GetAccessContext` описан для Backoffice, scope контекста `identity.staff.context` берётся из [дополнений Contracts][contract-gaps]. Границы legacy `permission`/`operation_hash`, точная схема и финальные scopes требуют K1.1 перед I7/B1–B3. |
 | G-FOLIO | Folio/Backoffice/Contracts — применить утверждённые цели задачи 07 и B0. Уточнить safe allowlist, фильтры и пределы для новой карточки устройств и сводки, метаданные каталога/релизов/storage и форму доступа к локальным данным `ProductAccountService`. Исторические регистрации ключей версий и DTO проверок остаются в таблице среза до M01. Запланированные роли и права сверяются по карте потребителей. M01/M06/M08. |
@@ -116,9 +116,9 @@ ACK о применении, `EnqueueMessageRequest.payload` unset не даёт
 Точный статус для unset, неизвестной ветки и несовпадающей версии — соответствующий пробел. Целевая очередь убирает
 business oneof полностью.
 
-- `elwark.identity.accounts.v1.AccountState` — `ACCOUNT_STATE_UNSPECIFIED=0`, `ACCOUNT_STATE_ACTIVE=1`, `ACCOUNT_STATE_DISABLED=2`, `ACCOUNT_STATE_DELETED=3`. Состояние Identity без product access. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L9).
-- `elwark.identity.events.v1.DeliveryAckOutcome` — `DELIVERY_ACK_OUTCOME_UNSPECIFIED=0`, `DELIVERY_ACK_OUTCOME_APPLIED=1`, `DELIVERY_ACK_OUTCOME_ALREADY_APPLIED=2`, `DELIVERY_ACK_OUTCOME_STALE_IGNORED=3`. Признак подтверждённого durable применения из draft; нулевой результат не подтверждает ACK. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L14).
-- `elwark.identity.messaging.v1.MessageStatus` — `MESSAGE_STATUS_UNSPECIFIED=0`, `MESSAGE_STATUS_QUEUED=1`, `MESSAGE_STATUS_PREPARING=2`, `MESSAGE_STATUS_SENDING=3`, `MESSAGE_STATUS_RETRY_WAIT=4`, `MESSAGE_STATUS_PROVIDER_ACCEPTED=5`, `MESSAGE_STATUS_DELIVERED=6`, `MESSAGE_STATUS_BOUNCED=7`, `MESSAGE_STATUS_CANCELLED=8`, `MESSAGE_STATUS_EXPIRED=9`, `MESSAGE_STATUS_FAILED=10`, `MESSAGE_STATUS_DELIVERY_UNKNOWN=11`. Только старый жизненный цикл; новый описан в G-MSG. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L10).
+- `elwark.identity.accounts.v1.AccountState` — `ACCOUNT_STATE_UNSPECIFIED=0`, `ACCOUNT_STATE_ACTIVE=1`, `ACCOUNT_STATE_DISABLED=2`, `ACCOUNT_STATE_DELETED=3`. Состояние Identity без product access. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L9).
+- `elwark.identity.events.v1.DeliveryAckOutcome` — `DELIVERY_ACK_OUTCOME_UNSPECIFIED=0`, `DELIVERY_ACK_OUTCOME_APPLIED=1`, `DELIVERY_ACK_OUTCOME_ALREADY_APPLIED=2`, `DELIVERY_ACK_OUTCOME_STALE_IGNORED=3`. Признак подтверждённого durable применения из draft; нулевой результат не подтверждает ACK. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L14).
+- `elwark.identity.messaging.v1.MessageStatus` — `MESSAGE_STATUS_UNSPECIFIED=0`, `MESSAGE_STATUS_QUEUED=1`, `MESSAGE_STATUS_PREPARING=2`, `MESSAGE_STATUS_SENDING=3`, `MESSAGE_STATUS_RETRY_WAIT=4`, `MESSAGE_STATUS_PROVIDER_ACCEPTED=5`, `MESSAGE_STATUS_DELIVERED=6`, `MESSAGE_STATUS_BOUNCED=7`, `MESSAGE_STATUS_CANCELLED=8`, `MESSAGE_STATUS_EXPIRED=9`, `MESSAGE_STATUS_FAILED=10`, `MESSAGE_STATUS_DELIVERY_UNKNOWN=11`. Только старый жизненный цикл; новый описан в G-MSG. [Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L15).
 
 - `elwark.identity.events.v1.AccountEvent.event` — `created` (4), `updated` (5, тип `AccountUpdated`), `disabled` (6), `enabled` (7), `deleted` (8). Источник и типы вариантов приведены в таблице сообщения.
 - `elwark.identity.messaging.v1.EnqueueMessageRequest.payload` — `folio_license_issued` (10), `folio_license_key` (11), `fit_sync_attention` (12). Источник и типы вариантов приведены в таблице сообщения.
@@ -127,11 +127,11 @@ business oneof полностью.
 
 ### `elwark/common/v1/types.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto).
 
 #### `elwark.common.v1.AccountId`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L9). Получатели по RPC: `BA`, `BI`, `BL`, `EV`, `FA`, `FO`, `IA`, `IR`, `MQ`, `PA`, `PR`, `ST`, `X`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L9). Получатели по RPC: `BA`, `BI`, `BL`, `EV`, `FA`, `FO`, `IA`, `IR`, `MQ`, `PA`, `PR`, `ST`, `X`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -147,17 +147,17 @@ business oneof полностью.
 
 #### `elwark.common.v1.LocalDate`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L15). Получатели по RPC: `BA`, `FA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L25). Получатели по RPC: `BA`, `FA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.common.v1.LocalDate.year` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L16) | `int32` | `S` | `BA`, `FA` | Год календарной даты. Поддерживаемые годы и отсутствие даты — G-BASE. |
-| `elwark.common.v1.LocalDate.month` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L17) | `int32` | `S` | `BA`, `FA` | Месяц 1…12. Ноль не образует календарную дату. |
-| `elwark.common.v1.LocalDate.day` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L18) | `int32` | `S` | `BA`, `FA` | День 1…число дней месяца с учётом года. Ноль не образует календарную дату. |
+| `elwark.common.v1.LocalDate.year` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L26) | `int32` | `S` | `BA`, `FA` | Год календарной даты. Поддерживаемые годы и отсутствие даты — G-BASE. |
+| `elwark.common.v1.LocalDate.month` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L27) | `int32` | `S` | `BA`, `FA` | Месяц 1…12. Ноль не образует календарную дату. |
+| `elwark.common.v1.LocalDate.day` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L28) | `int32` | `S` | `BA`, `FA` | День 1…число дней месяца с учётом года. Ноль не образует календарную дату. |
 
 #### `elwark.common.v1.PageRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L20). Получатели по RPC: `BL`, `FA`, `FO`, `IA`, `PA`, `X`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L31). Получатели по RPC: `BL`, `FA`, `FO`, `IA`, `PA`, `X`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -167,46 +167,46 @@ business oneof полностью.
 
 #### `elwark.common.v1.MutationContext`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L25). Получатели по RPC: `BL`, `FA`, `FO`, `IA`, `PA`, `X`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L36). Получатели по RPC: `BL`, `FA`, `FO`, `IA`, `PA`, `X`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.common.v1.MutationContext.mutation_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L26) | `string` | `S` | `BL`, `FA`, `FO`, `IA`, `PA`, `X` | Ключ идемпотентности мутации. Канонизация, длина и точный формат — G-BASE. |
-| `elwark.common.v1.MutationContext.revision` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L27) | `optional google.protobuf.Timestamp` | `O` | `BL`, `FA`, `FO`, `IA`, `PA`, `X` | Отсутствие означает, что клиент не передал ожидаемую метку `revision`; проверка не выполняется. Конфликт → `ABORTED`; обязательность по операции — G-BASE. |
-| `elwark.common.v1.MutationContext.reason` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L28) | `string` | `S` | `BL`, `FA`, `FO`, `IA`, `PA`, `X` | 1…512 по каталогу §9. Короткая безопасная причина, без секретов и тел запросов. Единица длины — G-BASE. |
+| `elwark.common.v1.MutationContext.revision` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L38) | `optional google.protobuf.Timestamp` | `O` | `BL`, `FA`, `FO`, `IA`, `PA`, `X` | Отсутствие означает, что клиент не передал ожидаемую метку `revision`; проверка не выполняется. Конфликт → `ABORTED`; обязательность по операции — G-BASE. |
+| `elwark.common.v1.MutationContext.reason` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L39) | `string` | `S` | `BL`, `FA`, `FO`, `IA`, `PA`, `X` | 1…512 по каталогу §9. Короткая безопасная причина, без секретов и тел запросов. Единица длины — G-BASE. |
 
 #### `elwark.common.v1.MutationReceipt`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L30). Получатели по RPC: `BA`, `BI`, `BL`, `X`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L42). Получатели по RPC: `BA`, `BI`, `BL`, `X`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.common.v1.MutationReceipt.operation_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L31) | `elwark.common.v1.ResourceId` | `M` | `BA`, `BI`, `BL`, `X` | ID подтверждённой операции. Видимость и обязательность согласно RPC. |
-| `elwark.common.v1.MutationReceipt.updated_at` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L32) | `google.protobuf.Timestamp` | `S` | `BA`, `BI`, `BL`, `X` | Значение `updated_at` сущности после мутации; отправляется обратно как `revision`. G-BASE. |
-| `elwark.common.v1.MutationReceipt.replayed` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L34) | `bool` | `S` | `BA`, `BI`, `BL`, `X` | Признак выдачи предыдущего результата. Правило повторов конкретной мутации — G-BASE. |
+| `elwark.common.v1.MutationReceipt.operation_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L43) | `elwark.common.v1.OperationId` | `M` | `BA`, `BI`, `BL`, `X` | ID подтверждённой операции (`bytes`, 16 байт UUID). Видимость и обязательность согласно RPC. |
+| `elwark.common.v1.MutationReceipt.updated_at` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L44) | `google.protobuf.Timestamp` | `S` | `BA`, `BI`, `BL`, `X` | Значение `updated_at` сущности после мутации; отправляется обратно как `revision`. G-BASE. |
+| `elwark.common.v1.MutationReceipt.replayed` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L45) | `bool` | `S` | `BA`, `BI`, `BL`, `X` | Признак выдачи предыдущего результата. Правило повторов конкретной мутации — G-BASE. |
 
 #### `elwark.common.v1.FieldViolation`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L36). Получатели по RPC: `ER`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L48). Получатели по RPC: `ER`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.common.v1.FieldViolation.field` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L37) | `string` | `S` | `ER` | Путь поля; только безопасное имя, без значения. |
-| `elwark.common.v1.FieldViolation.rule` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L38) | `string` | `S` | `ER` | Безопасный идентификатор правила; исключены введённые значения и секреты. |
+| `elwark.common.v1.FieldViolation.field` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L49) | `string` | `S` | `ER` | Путь поля; только безопасное имя, без значения. |
+| `elwark.common.v1.FieldViolation.rule` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L50) | `string` | `S` | `ER` | Безопасный идентификатор правила; исключены введённые значения и секреты. |
 
 #### `elwark.common.v1.ErrorDetail`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L40). Получатели по RPC: `ER`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L53). Получатели по RPC: `ER`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.common.v1.ErrorDetail.code` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L41) | `string` | `S` | `ER` | Машиночитаемый безопасный код. Перечень по методу — G-BASE. |
-| `elwark.common.v1.ErrorDetail.trace_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L42) | `string` | `S` | `ER` | Идентификатор корреляции для диагностики. Формат и допустимое распространение — G-BASE. |
-| `elwark.common.v1.ErrorDetail.retry_after_ms` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L43) | `optional int64` | `O` | `ER` | Опциональная задержка в миллисекундах. Когда допустим повтор и максимальная задержка — G-BASE. |
-| `elwark.common.v1.ErrorDetail.violations` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/common/v1/types.proto#L44) | `repeated elwark.common.v1.FieldViolation` | `R` | `ER` | Безопасные нарушения полей для вызывающей стороны, без введённых значений. |
+| `elwark.common.v1.ErrorDetail.code` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L54) | `string` | `S` | `ER` | Машиночитаемый безопасный код. Перечень по методу — G-BASE. |
+| `elwark.common.v1.ErrorDetail.trace_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L55) | `string` | `S` | `ER` | Идентификатор корреляции для диагностики. Формат и допустимое распространение — G-BASE. |
+| `elwark.common.v1.ErrorDetail.retry_after_ms` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L56) | `optional int64` | `O` | `ER` | Опциональная задержка в миллисекундах. Когда допустим повтор и максимальная задержка — G-BASE. |
+| `elwark.common.v1.ErrorDetail.violations` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/common/v1/types.proto#L57) | `repeated elwark.common.v1.FieldViolation` | `R` | `ER` | Безопасные нарушения полей для вызывающей стороны, без введённых значений. |
 ### `elwark/communication/v1/message_delivery_authorization_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/communication/v1/message_delivery_authorization_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/communication/v1/message_delivery_authorization_service.proto).
 
 #### `elwark.communication.v1.CheckDeliveryRequest`
 
@@ -231,49 +231,49 @@ business oneof полностью.
 | `elwark.communication.v1.CheckDeliveryResponse.reason_code` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/communication/v1/message_delivery_authorization_service.proto#L24) | `optional string` | `O` | `X` | G-DROP |
 ### `elwark/fit/admin/v1/models.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto).
 
 #### `elwark.fit.admin.v1.ConnectionStatus`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L10). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L22). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.fit.admin.v1.ConnectionStatus.connection_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L11) | `elwark.common.v1.ResourceId` | `M` | `BA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.ConnectionStatus.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L12) | `elwark.common.v1.AccountId` | `M` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ConnectionStatus.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L24) | `elwark.common.v1.AccountId` | `M` | `BA` | G-FIT · правило вложенного типа |
 | `elwark.fit.admin.v1.ConnectionStatus.provider_id` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L13) | `string` | `S` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.ConnectionStatus.state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L14) | `string` | `S` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.ConnectionStatus.capability_codes` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L15) | `repeated string` | `R` | `BA` | Операционные коды возможностей. Нет измерений, токенов или raw health payload. Словарь — G-FIT. |
-| `elwark.fit.admin.v1.ConnectionStatus.last_synced_at` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L16) | `google.protobuf.Timestamp` | `M` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.ConnectionStatus.error_code` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L17) | `optional string` | `O` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.ConnectionStatus.updated_at` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L18) | `google.protobuf.Timestamp` | `S` | `BA` | Значение, которое клиент отправляет обратно как `revision`. G-FIT |
+| `elwark.fit.admin.v1.ConnectionStatus.state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L26) | `string` | `S` | `BA` | G-FIT |
+| `elwark.fit.admin.v1.ConnectionStatus.capability_codes` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L27) | `repeated string` | `R` | `BA` | Операционные коды возможностей. Нет измерений, токенов или raw health payload. Словарь — G-FIT. |
+| `elwark.fit.admin.v1.ConnectionStatus.last_synced_at` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L28) | `google.protobuf.Timestamp` | `M` | `BA` | G-FIT |
+| `elwark.fit.admin.v1.ConnectionStatus.error_code` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L29) | `optional string` | `O` | `BA` | G-FIT |
+| `elwark.fit.admin.v1.ConnectionStatus.updated_at` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L30) | `google.protobuf.Timestamp` | `S` | `BA` | Значение, которое клиент отправляет обратно как `RetrySyncJobRequest.connection_revision`. G-FIT |
 
 #### `elwark.fit.admin.v1.SyncJobStatus`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L20). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L33). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.fit.admin.v1.SyncJobStatus.job_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L21) | `elwark.common.v1.ResourceId` | `M` | `BA` | G-FIT · правило вложенного типа |
 | `elwark.fit.admin.v1.SyncJobStatus.connection_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L22) | `elwark.common.v1.ResourceId` | `M` | `BA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.SyncJobStatus.from` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L23) | `elwark.common.v1.LocalDate` | `M` | `BA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.SyncJobStatus.to` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L24) | `elwark.common.v1.LocalDate` | `M` | `BA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.SyncJobStatus.data_types` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L25) | `repeated string` | `R` | `BA` | Коды типов задания. Имена health-метрик и объём выдачи сверить с approved safe view, без значений метрик. G-FIT. |
-| `elwark.fit.admin.v1.SyncJobStatus.status` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L26) | `string` | `S` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.SyncJobStatus.progress_percent` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L27) | `int32` | `S` | `BA` | Проценты; точная валидация диапазона, округления и значения при неизвестном прогрессе — G-FIT. |
-| `elwark.fit.admin.v1.SyncJobStatus.attempts` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L28) | `int32` | `S` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.SyncJobStatus.generation` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L29) | `int64` | `S` | `BA` | Локальная generation, препятствующая применению устаревшего задания. Граничные значения — G-FIT. |
+| `elwark.fit.admin.v1.SyncJobStatus.from` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L36) | `elwark.common.v1.LocalDate` | `M` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.SyncJobStatus.to` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L37) | `elwark.common.v1.LocalDate` | `M` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.SyncJobStatus.data_types` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L38) | `repeated string` | `R` | `BA` | Коды типов задания. Имена health-метрик и объём выдачи сверить с approved safe view, без значений метрик. G-FIT. |
+| `elwark.fit.admin.v1.SyncJobStatus.status` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L39) | `string` | `S` | `BA` | G-FIT |
+| `elwark.fit.admin.v1.SyncJobStatus.progress_percent` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L40) | `int32` | `S` | `BA` | Проценты; точная валидация диапазона, округления и значения при неизвестном прогрессе — G-FIT. |
+| `elwark.fit.admin.v1.SyncJobStatus.attempts` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L41) | `int32` | `S` | `BA` | G-FIT |
+| `elwark.fit.admin.v1.SyncJobStatus.generation` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L42) | `int64` | `S` | `BA` | Локальная generation, препятствующая применению устаревшего задания. Граничные значения — G-FIT. |
 
 #### `elwark.fit.admin.v1.ProviderStatus`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L31). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L45). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.fit.admin.v1.ProviderStatus.provider_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L32) | `string` | `S` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.ProviderStatus.enabled` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L33) | `bool` | `S` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.ProviderStatus.capabilities` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L34) | `repeated string` | `R` | `BA` | G-FIT |
-| `elwark.fit.admin.v1.ProviderStatus.service_state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L35) | `string` | `S` | `BA` | G-FIT |
+| `elwark.fit.admin.v1.ProviderStatus.enabled` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L47) | `bool` | `S` | `BA` | G-FIT |
+| `elwark.fit.admin.v1.ProviderStatus.capabilities` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L48) | `repeated string` | `R` | `BA` | G-FIT |
+| `elwark.fit.admin.v1.ProviderStatus.service_state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/models.proto#L49) | `string` | `S` | `BA` | G-FIT |
 
 #### `elwark.fit.admin.v1.OperationAuditEvent`
 
@@ -289,33 +289,33 @@ business oneof полностью.
 | `elwark.fit.admin.v1.OperationAuditEvent.trace_id` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/models.proto#L43) | `string` | `S` | `X` | G-DROP |
 ### `elwark/fit/admin/v1/operations_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto).
 
 #### `elwark.fit.admin.v1.ListConnectionsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L22). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L21). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.ListConnectionsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L23) | `elwark.common.v1.PageRequest` | `M` | `FA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.ListConnectionsRequest.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L24) | `optional elwark.common.v1.AccountId` | `M` | `FA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListConnectionsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L22) | `elwark.common.v1.PageRequest` | `M` | `FA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListConnectionsRequest.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L23) | `optional elwark.common.v1.AccountId` | `M` | `FA` | G-FIT · правило вложенного типа |
 | `elwark.fit.admin.v1.ListConnectionsRequest.provider_id` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L25) | `optional string` | `O` | `FA` | G-FIT |
-| `elwark.fit.admin.v1.ListConnectionsRequest.state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L26) | `optional string` | `O` | `FA` | G-FIT |
+| `elwark.fit.admin.v1.ListConnectionsRequest.state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L25) | `optional string` | `O` | `FA` | G-FIT |
 
 #### `elwark.fit.admin.v1.ListConnectionsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L29). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L28). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.ListConnectionsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L30) | `repeated elwark.fit.admin.v1.ConnectionStatus` | `R` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListConnectionsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L29) | `repeated elwark.fit.admin.v1.ConnectionStatus` | `R` | `BA` | G-FIT · правило вложенного типа |
 | `elwark.fit.admin.v1.ListConnectionsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L31) | `int64` | `S` | `BA` | G-FIT · метаданные выборки, общая пагинация выше |
 | `elwark.fit.admin.v1.ListConnectionsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L32) | `int32` | `S` | `BA` | G-FIT · метаданные выборки, общая пагинация выше |
 | `elwark.fit.admin.v1.ListConnectionsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L33) | `int32` | `S` | `BA` | G-FIT · метаданные выборки, общая пагинация выше |
 
 #### `elwark.fit.admin.v1.GetConnectionRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L36). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L33). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -323,39 +323,39 @@ business oneof полностью.
 
 #### `elwark.fit.admin.v1.GetConnectionResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L40). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L37). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.GetConnectionResponse.connection` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L41) | `elwark.fit.admin.v1.ConnectionStatus` | `M` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.GetConnectionResponse.connection` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L38) | `elwark.fit.admin.v1.ConnectionStatus` | `M` | `BA` | G-FIT · правило вложенного типа |
 
 #### `elwark.fit.admin.v1.ListSyncJobsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L44). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L41). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.ListSyncJobsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L45) | `elwark.common.v1.PageRequest` | `M` | `FA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListSyncJobsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L42) | `elwark.common.v1.PageRequest` | `M` | `FA` | G-FIT · правило вложенного типа |
 | `elwark.fit.admin.v1.ListSyncJobsRequest.connection_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L46) | `optional elwark.common.v1.ResourceId` | `M` | `FA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.ListSyncJobsRequest.account_id` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L47) | `optional elwark.common.v1.AccountId` | `M` | `FA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.ListSyncJobsRequest.status` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L48) | `optional string` | `O` | `FA` | G-FIT |
-| `elwark.fit.admin.v1.ListSyncJobsRequest.from` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L49) | `elwark.common.v1.LocalDate` | `M` | `FA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.ListSyncJobsRequest.to` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L50) | `elwark.common.v1.LocalDate` | `M` | `FA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListSyncJobsRequest.account_id` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L44) | `optional elwark.common.v1.AccountId` | `M` | `FA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListSyncJobsRequest.status` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L45) | `optional string` | `O` | `FA` | G-FIT |
+| `elwark.fit.admin.v1.ListSyncJobsRequest.from` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L46) | `elwark.common.v1.LocalDate` | `M` | `FA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListSyncJobsRequest.to` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L47) | `elwark.common.v1.LocalDate` | `M` | `FA` | G-FIT · правило вложенного типа |
 
 #### `elwark.fit.admin.v1.ListSyncJobsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L53). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L50). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.ListSyncJobsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L54) | `repeated elwark.fit.admin.v1.SyncJobStatus` | `R` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListSyncJobsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L51) | `repeated elwark.fit.admin.v1.SyncJobStatus` | `R` | `BA` | G-FIT · правило вложенного типа |
 | `elwark.fit.admin.v1.ListSyncJobsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L55) | `int64` | `S` | `BA` | G-FIT · метаданные выборки, общая пагинация выше |
 | `elwark.fit.admin.v1.ListSyncJobsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L56) | `int32` | `S` | `BA` | G-FIT · метаданные выборки, общая пагинация выше |
 | `elwark.fit.admin.v1.ListSyncJobsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L57) | `int32` | `S` | `BA` | G-FIT · метаданные выборки, общая пагинация выше |
 
 #### `elwark.fit.admin.v1.GetSyncJobRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L60). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L55). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -363,46 +363,46 @@ business oneof полностью.
 
 #### `elwark.fit.admin.v1.GetSyncJobResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L64). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L59). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.GetSyncJobResponse.job` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L65) | `elwark.fit.admin.v1.SyncJobStatus` | `M` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.GetSyncJobResponse.job` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L60) | `elwark.fit.admin.v1.SyncJobStatus` | `M` | `BA` | G-FIT · правило вложенного типа |
 
 #### `elwark.fit.admin.v1.RetrySyncJobRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L68). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L63). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.fit.admin.v1.RetrySyncJobRequest.job_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L69) | `elwark.common.v1.ResourceId` | `M` | `FA` | G-FIT · правило вложенного типа |
-| `elwark.fit.admin.v1.RetrySyncJobRequest.connection_revision` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L70) | `google.protobuf.Timestamp` | `S` | `FA` | `updated_at` подключения для защиты от устаревшей мутации наряду с локальной generation. Обязательность на runtime — G-FIT. |
-| `elwark.fit.admin.v1.RetrySyncJobRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L71) | `elwark.common.v1.MutationContext` | `M` | `FA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.RetrySyncJobRequest.connection_revision` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L65) | `google.protobuf.Timestamp` | `S` | `FA` | `updated_at` подключения для защиты от устаревшей мутации наряду с локальной generation. Обязательность на runtime — G-FIT. |
+| `elwark.fit.admin.v1.RetrySyncJobRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L66) | `elwark.common.v1.MutationContext` | `M` | `FA` | G-FIT · правило вложенного типа |
 
 #### `elwark.fit.admin.v1.RetrySyncJobResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L74). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L69). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.RetrySyncJobResponse.job` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L75) | `elwark.fit.admin.v1.SyncJobStatus` | `M` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.RetrySyncJobResponse.job` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L70) | `elwark.fit.admin.v1.SyncJobStatus` | `M` | `BA` | G-FIT · правило вложенного типа |
 
 #### `elwark.fit.admin.v1.ListProvidersRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L78). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L73). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
 #### `elwark.fit.admin.v1.ListProvidersResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L80). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L75). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.ListProvidersResponse.providers` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L81) | `repeated elwark.fit.admin.v1.ProviderStatus` | `R` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.ListProvidersResponse.providers` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L76) | `repeated elwark.fit.admin.v1.ProviderStatus` | `R` | `BA` | G-FIT · правило вложенного типа |
 
 #### `elwark.fit.admin.v1.GetProviderRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L84). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L79). Получатели по RPC: `FA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -410,11 +410,11 @@ business oneof полностью.
 
 #### `elwark.fit.admin.v1.GetProviderResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L88). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L83). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.fit.admin.v1.GetProviderResponse.provider` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L89) | `elwark.fit.admin.v1.ProviderStatus` | `M` | `BA` | G-FIT · правило вложенного типа |
+| `elwark.fit.admin.v1.GetProviderResponse.provider` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/fit/admin/v1/operations_service.proto#L84) | `elwark.fit.admin.v1.ProviderStatus` | `M` | `BA` | G-FIT · правило вложенного типа |
 
 #### `elwark.fit.admin.v1.ListAuditEventsRequest`
 
@@ -440,7 +440,7 @@ business oneof полностью.
 | `elwark.fit.admin.v1.ListAuditEventsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/fit/admin/v1/operations_service.proto#L104) | `int32` | `S` | `X` | G-DROP · метаданные выборки, общая пагинация выше |
 ### `elwark/folio/admin/v1/audit_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/audit_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/audit_service.proto).
 
 #### `elwark.folio.admin.v1.ListAuditEventsRequest`
 
@@ -466,30 +466,30 @@ business oneof полностью.
 | `elwark.folio.admin.v1.ListAuditEventsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/audit_service.proto#L27) | `int32` | `S` | `X` | G-DROP · метаданные выборки, общая пагинация выше |
 ### `elwark/folio/admin/v1/catalog_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto).
 
 #### `elwark.folio.admin.v1.ListProductsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L22). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L17). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListProductsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L23) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListProductsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L18) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ListProductsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L26). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L21). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListProductsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L27) | `repeated elwark.folio.admin.v1.Product` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListProductsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L22) | `repeated elwark.folio.admin.v1.Product` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListProductsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L28) | `int64` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListProductsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L29) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListProductsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L30) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 
 #### `elwark.folio.admin.v1.GetProductRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L33). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L26). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -497,7 +497,7 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.GetProductResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L37). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L30). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -505,22 +505,22 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.UpdateProductRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L41). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L34). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.UpdateProductRequest.product_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L42) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.UpdateProductRequest.patch` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L43) | `elwark.folio.admin.v1.ProductPatch` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.UpdateProductRequest.fields` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L44) | `google.protobuf.FieldMask` | `M` | `FO` | G-FOLIO + G-BASE · whitelist typed patch |
-| `elwark.folio.admin.v1.UpdateProductRequest.mutation` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L45) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateProductRequest.patch` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L36) | `elwark.folio.admin.v1.ProductPatch` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateProductRequest.fields` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L37) | `google.protobuf.FieldMask` | `M` | `FO` | G-FOLIO + G-BASE · whitelist typed patch |
+| `elwark.folio.admin.v1.UpdateProductRequest.mutation` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L38) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.UpdateProductResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L48). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L41). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.UpdateProductResponse.product` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L49) | `elwark.folio.admin.v1.Product` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateProductResponse.product` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/catalog_service.proto#L42) | `elwark.folio.admin.v1.Product` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ListPricesRequest`
 
@@ -618,7 +618,7 @@ business oneof полностью.
 | `elwark.folio.admin.v1.DeletePriceResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/catalog_service.proto#L104) | `elwark.common.v1.MutationReceipt` | `M` | `BL` | G-BILL · правило вложенного типа |
 ### `elwark/folio/admin/v1/commerce_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/commerce_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/commerce_service.proto).
 
 #### `elwark.folio.admin.v1.ListOrdersRequest`
 
@@ -719,31 +719,31 @@ business oneof полностью.
 | `elwark.folio.admin.v1.ListPaymentRoutingRulesResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/commerce_service.proto#L73) | `int32` | `S` | `BL` | G-BILL · метаданные выборки, общая пагинация выше |
 ### `elwark/folio/admin/v1/feature_flag_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto).
 
 #### `elwark.folio.admin.v1.ListFlagsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L19). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L19). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListFlagsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L20) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListFlagsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L20) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListFlagsRequest.product_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L21) | `optional string` | `O` | `FO` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.ListFlagsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L24). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L24). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListFlagsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L25) | `repeated elwark.folio.admin.v1.FeatureFlag` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListFlagsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L25) | `repeated elwark.folio.admin.v1.FeatureFlag` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListFlagsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L26) | `int64` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListFlagsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L27) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListFlagsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L28) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 
 #### `elwark.folio.admin.v1.GetFlagRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L31). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L29). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -751,95 +751,95 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.GetFlagResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L35). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L33). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.GetFlagResponse.flag` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L36) | `elwark.folio.admin.v1.FeatureFlag` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.GetFlagResponse.flag` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L34) | `elwark.folio.admin.v1.FeatureFlag` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.CreateFlagRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L39). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L37). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.CreateFlagRequest.flag_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L40) | `string` | `S` | `FO` | G-FOLIO |
 | `elwark.folio.admin.v1.CreateFlagRequest.product_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L41) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.CreateFlagRequest.name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L42) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.CreateFlagRequest.minimum_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L43) | `optional string` | `O` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.CreateFlagRequest.maximum_version` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L44) | `optional string` | `O` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.CreateFlagRequest.mutation` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L45) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.CreateFlagRequest.name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L40) | `string` | `S` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.CreateFlagRequest.minimum_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L41) | `optional string` | `O` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.CreateFlagRequest.maximum_version` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L42) | `optional string` | `O` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.CreateFlagRequest.mutation` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L44) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.CreateFlagResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L48). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L47). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.CreateFlagResponse.flag` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L49) | `elwark.folio.admin.v1.FeatureFlag` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.CreateFlagResponse.flag` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L48) | `elwark.folio.admin.v1.FeatureFlag` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.UpdateFlagRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L52). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L51). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.UpdateFlagRequest.flag_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L53) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.UpdateFlagRequest.patch` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L54) | `elwark.folio.admin.v1.FeatureFlagPatch` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.UpdateFlagRequest.fields` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L55) | `google.protobuf.FieldMask` | `M` | `FO` | G-FOLIO + G-BASE · whitelist typed patch |
-| `elwark.folio.admin.v1.UpdateFlagRequest.mutation` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L56) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateFlagRequest.patch` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L53) | `elwark.folio.admin.v1.FeatureFlagPatch` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateFlagRequest.fields` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L54) | `google.protobuf.FieldMask` | `M` | `FO` | G-FOLIO + G-BASE · whitelist typed patch |
+| `elwark.folio.admin.v1.UpdateFlagRequest.mutation` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L55) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.UpdateFlagResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L59). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L58). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.UpdateFlagResponse.flag` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L60) | `elwark.folio.admin.v1.FeatureFlag` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateFlagResponse.flag` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L59) | `elwark.folio.admin.v1.FeatureFlag` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.DeleteFlagRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L63). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L62). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.DeleteFlagRequest.flag_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L64) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.DeleteFlagRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L65) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.DeleteFlagRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L64) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.DeleteFlagResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L68). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L67). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.DeleteFlagResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/feature_flag_service.proto#L69) | `elwark.common.v1.MutationReceipt` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.DeleteFlagResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/feature_flag_service.proto#L68) | `elwark.common.v1.MutationReceipt` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 ### `elwark/folio/admin/v1/license_group_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto).
 
 #### `elwark.folio.admin.v1.ListGroupsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L19). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L19). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListGroupsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L20) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListGroupsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L20) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListGroupsRequest.product_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L21) | `optional string` | `O` | `FO` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.ListGroupsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L24). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L24). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListGroupsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L25) | `repeated elwark.folio.admin.v1.LicenseGroup` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListGroupsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L25) | `repeated elwark.folio.admin.v1.LicenseGroup` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListGroupsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L26) | `int64` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListGroupsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L27) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListGroupsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L28) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 
 #### `elwark.folio.admin.v1.GetGroupRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L31). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L29). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -847,95 +847,95 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.GetGroupResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L35). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L33). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.GetGroupResponse.group` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L36) | `elwark.folio.admin.v1.LicenseGroup` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.GetGroupResponse.group` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L34) | `elwark.folio.admin.v1.LicenseGroup` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.CreateGroupRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L39). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L37). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.CreateGroupRequest.product_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L40) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.CreateGroupRequest.name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L41) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.CreateGroupRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L42) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.CreateGroupRequest.name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L39) | `string` | `S` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.CreateGroupRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L40) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.CreateGroupResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L45). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L43). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.CreateGroupResponse.group` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L46) | `elwark.folio.admin.v1.LicenseGroup` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.CreateGroupResponse.group` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L44) | `elwark.folio.admin.v1.LicenseGroup` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.UpdateGroupRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L49). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L47). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.UpdateGroupRequest.group_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L50) | `elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.UpdateGroupRequest.name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L51) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.UpdateGroupRequest.rules` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L52) | `repeated elwark.folio.admin.v1.GroupRule` | `R` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.UpdateGroupRequest.fields` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L53) | `google.protobuf.FieldMask` | `M` | `FO` | G-FOLIO + G-BASE · whitelist typed patch |
-| `elwark.folio.admin.v1.UpdateGroupRequest.mutation` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L54) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateGroupRequest.name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L49) | `string` | `S` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.UpdateGroupRequest.rules` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L50) | `repeated elwark.folio.admin.v1.GroupRule` | `R` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateGroupRequest.fields` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L51) | `google.protobuf.FieldMask` | `M` | `FO` | G-FOLIO + G-BASE · whitelist typed patch |
+| `elwark.folio.admin.v1.UpdateGroupRequest.mutation` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L52) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.UpdateGroupResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L57). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L55). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.UpdateGroupResponse.group` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L58) | `elwark.folio.admin.v1.LicenseGroup` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.UpdateGroupResponse.group` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L56) | `elwark.folio.admin.v1.LicenseGroup` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.DeleteGroupRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L61). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L59). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.DeleteGroupRequest.group_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L62) | `elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.DeleteGroupRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L63) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.DeleteGroupRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L61) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.DeleteGroupResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L66). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L64). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.DeleteGroupResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_group_service.proto#L67) | `elwark.common.v1.MutationReceipt` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.DeleteGroupResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_group_service.proto#L65) | `elwark.common.v1.MutationReceipt` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 ### `elwark/folio/admin/v1/license_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto).
 
 #### `elwark.folio.admin.v1.ListLicensesRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L24). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L23). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListLicensesRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L25) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListLicensesRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L24) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListLicensesRequest.status` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L26) | `optional string` | `O` | `FO` | G-FOLIO |
 | `elwark.folio.admin.v1.ListLicensesRequest.source` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L27) | `optional string` | `O` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.ListLicensesRequest.account_id` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L28) | `optional elwark.common.v1.AccountId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListLicensesRequest.account_id` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L27) | `optional elwark.common.v1.AccountId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ListLicensesResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L31). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L30). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListLicensesResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L32) | `repeated elwark.folio.admin.v1.LicenseSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListLicensesResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L31) | `repeated elwark.folio.admin.v1.LicenseSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListLicensesResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L33) | `int64` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListLicensesResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L34) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListLicensesResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L35) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 
 #### `elwark.folio.admin.v1.GetLicenseRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L38). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L35). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -943,126 +943,126 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.GetLicenseResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L42). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L39). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.GetLicenseResponse.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L43) | `elwark.folio.admin.v1.LicenseDetails` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.GetLicenseResponse.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L40) | `elwark.folio.admin.v1.LicenseDetails` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.IssueGiftRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L46). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L43). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.IssueGiftRequest.recipient_account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L47) | `elwark.common.v1.AccountId` | `M` | `FO` | На M08 Folio сверяет зарегистрированный AccountId через Identity AccountRead и идемпотентно создаёт локальный аккаунт. До M08 CLI требует уже существующий локальный аккаунт. Проверка существования не следует из protobuf presence. |
+| `elwark.folio.admin.v1.IssueGiftRequest.recipient_account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L44) | `elwark.common.v1.AccountId` | `M` | `FO` | На M08 Folio сверяет зарегистрированный AccountId через Identity AccountRead и идемпотентно создаёт локальный аккаунт. До M08 CLI требует уже существующий локальный аккаунт. Проверка существования не следует из protobuf presence. |
 | `elwark.folio.admin.v1.IssueGiftRequest.product_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L48) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.IssueGiftRequest.major_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L49) | `int32` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.IssueGiftRequest.seats` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L50) | `optional int32` | `O` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.IssueGiftRequest.mutation` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L51) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.IssueGiftRequest.major_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L46) | `int32` | `S` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.IssueGiftRequest.seats` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L47) | `optional int32` | `O` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.IssueGiftRequest.mutation` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L48) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.IssueGiftResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L54). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L51). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.IssueGiftResponse.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L55) | `elwark.folio.admin.v1.LicenseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.IssueGiftResponse.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L52) | `elwark.folio.admin.v1.LicenseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.RevokeLicenseRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L58). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L55). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.RevokeLicenseRequest.license_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L59) | `elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.RevokeLicenseRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L60) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.RevokeLicenseRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L57) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.RevokeLicenseResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L63). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L60). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.RevokeLicenseResponse.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L64) | `elwark.folio.admin.v1.LicenseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.RevokeLicenseResponse.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L61) | `elwark.folio.admin.v1.LicenseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.AssignLicenseGroupRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L67). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L64). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.AssignLicenseGroupRequest.license_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L68) | `elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.AssignLicenseGroupRequest.group_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L69) | `elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.AssignLicenseGroupRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L70) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.AssignLicenseGroupRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L67) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.AssignLicenseGroupResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L73). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L70). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.AssignLicenseGroupResponse.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L74) | `elwark.folio.admin.v1.LicenseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.AssignLicenseGroupResponse.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L71) | `elwark.folio.admin.v1.LicenseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ListFeatureOverridesRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L77). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L74). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.ListFeatureOverridesRequest.license_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L78) | `elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.ListFeatureOverridesRequest.page` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L79) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListFeatureOverridesRequest.page` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L76) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ListFeatureOverridesResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L82). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L79). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListFeatureOverridesResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L83) | `repeated elwark.folio.admin.v1.FeatureOverride` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListFeatureOverridesResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L80) | `repeated elwark.folio.admin.v1.FeatureOverride` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListFeatureOverridesResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L84) | `int64` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListFeatureOverridesResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L85) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListFeatureOverridesResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L86) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 
 #### `elwark.folio.admin.v1.SetFeatureOverrideRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L89). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L84). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.SetFeatureOverrideRequest.license_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L90) | `elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.SetFeatureOverrideRequest.override` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L91) | `elwark.folio.admin.v1.FeatureOverride` | `M` | `FO` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.SetFeatureOverrideRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L92) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.SetFeatureOverrideRequest.override` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L86) | `elwark.folio.admin.v1.FeatureOverride` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.SetFeatureOverrideRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L87) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.SetFeatureOverrideResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L95). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L90). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.SetFeatureOverrideResponse.override` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L96) | `elwark.folio.admin.v1.FeatureOverride` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.SetFeatureOverrideResponse.override` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L91) | `elwark.folio.admin.v1.FeatureOverride` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ClearFeatureOverrideRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L99). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L94). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.ClearFeatureOverrideRequest.license_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L100) | `elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ClearFeatureOverrideRequest.flag_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L101) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.ClearFeatureOverrideRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L102) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ClearFeatureOverrideRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L97) | `elwark.common.v1.MutationContext` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ClearFeatureOverrideResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L105). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L100). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ClearFeatureOverrideResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L106) | `elwark.common.v1.MutationReceipt` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ClearFeatureOverrideResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L101) | `elwark.common.v1.MutationReceipt` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.PreviewFeatureAccessRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L109). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L104). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -1071,7 +1071,7 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.PreviewFeatureAccessResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L114). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/license_service.proto#L110). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -1118,35 +1118,35 @@ business oneof полностью.
 | `elwark.folio.admin.v1.ListValidationEventsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/license_service.proto#L139) | `int32` | `S` | `BA` | Черновая история проверок. Заменить выдачей безопасных метаданных устройства лицензии на K1.1/G-FOLIO. |
 ### `elwark/folio/admin/v1/models.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto).
 
 #### `elwark.folio.admin.v1.LicenseSummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L10). Получатели по RPC: `BA`, `PA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L68). Получатели по RPC: `BA`, `PA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.LicenseSummary.license_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L11) | `elwark.common.v1.ResourceId` | `M` | `BA`, `PA` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.LicenseSummary.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L12) | `elwark.common.v1.AccountId` | `M` | `BA`, `PA` | AccountId владельца лицензии в целевой модели. Текущий Folio использует UUID; строки не сопоставляются по email. |
+| `elwark.folio.admin.v1.LicenseSummary.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L70) | `elwark.common.v1.AccountId` | `M` | `BA`, `PA` | AccountId владельца лицензии в целевой модели. Текущий Folio использует UUID; строки не сопоставляются по email. |
 | `elwark.folio.admin.v1.LicenseSummary.product_id` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L13) | `string` | `S` | `BA`, `PA` | G-FOLIO |
-| `elwark.folio.admin.v1.LicenseSummary.major_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L14) | `int32` | `S` | `BA`, `PA` | G-FOLIO |
-| `elwark.folio.admin.v1.LicenseSummary.seats` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L15) | `int32` | `S` | `BA`, `PA` | G-FOLIO |
+| `elwark.folio.admin.v1.LicenseSummary.major_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L72) | `int32` | `S` | `BA`, `PA` | G-FOLIO |
+| `elwark.folio.admin.v1.LicenseSummary.seats` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L73) | `int32` | `S` | `BA`, `PA` | G-FOLIO |
 | `elwark.folio.admin.v1.LicenseSummary.status` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L16) | `string` | `S` | `BA`, `PA` | G-FOLIO |
 | `elwark.folio.admin.v1.LicenseSummary.source` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L17) | `string` | `S` | `BA`, `PA` | G-FOLIO |
 | `elwark.folio.admin.v1.LicenseSummary.group_id` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L18) | `elwark.common.v1.ResourceId` | `M` | `BA`, `PA` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.LicenseSummary.issued_at` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L19) | `google.protobuf.Timestamp` | `M` | `BA`, `PA` | G-FOLIO |
-| `elwark.folio.admin.v1.LicenseSummary.updated_at` | [10](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L20) | `google.protobuf.Timestamp` | `S` | `BA`, `PA` | Значение, которое клиент отправляет обратно как `revision`. G-FOLIO |
+| `elwark.folio.admin.v1.LicenseSummary.issued_at` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L77) | `google.protobuf.Timestamp` | `M` | `BA`, `PA` | G-FOLIO |
+| `elwark.folio.admin.v1.LicenseSummary.updated_at` | [11](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L79) | `google.protobuf.Timestamp` | `S` | `BA`, `PA` | Значение, которое клиент отправляет обратно как `revision`. G-FOLIO |
 
 #### `elwark.folio.admin.v1.FeatureOverride`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L22). Получатели по RPC: `BA`, `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L82). Получатели по RPC: `BA`, `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.FeatureOverride.flag_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L23) | `string` | `S` | `BA`, `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureOverride.enabled` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L24) | `bool` | `S` | `BA`, `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureOverride.minimum_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L25) | `optional string` | `O` | `BA`, `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureOverride.maximum_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L26) | `optional string` | `O` | `BA`, `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureOverride.enabled` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L84) | `bool` | `S` | `BA`, `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureOverride.minimum_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L85) | `optional string` | `O` | `BA`, `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureOverride.maximum_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L86) | `optional string` | `O` | `BA`, `FO` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.DeviceActivationSummary`
 
@@ -1173,38 +1173,38 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.LicenseDetails`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L41). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L108). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.LicenseDetails.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L42) | `elwark.folio.admin.v1.LicenseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.LicenseDetails.activation_count` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L43) | `int64` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.LicenseDetails.license` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L109) | `elwark.folio.admin.v1.LicenseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.LicenseDetails.activation_count` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L110) | `int64` | `S` | `BA` | G-FOLIO |
 | `elwark.folio.admin.v1.LicenseDetails.validation_count` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L44) | `int64` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.LicenseDetails.feature_overrides` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L45) | `repeated elwark.folio.admin.v1.FeatureOverride` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.LicenseDetails.feature_overrides` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L111) | `repeated elwark.folio.admin.v1.FeatureOverride` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.GroupRule`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L47). Получатели по RPC: `BA`, `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L114). Получатели по RPC: `BA`, `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.GroupRule.flag_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L48) | `string` | `S` | `BA`, `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.GroupRule.enabled` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L49) | `bool` | `S` | `BA`, `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.GroupRule.minimum_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L50) | `optional string` | `O` | `BA`, `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.GroupRule.maximum_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L51) | `optional string` | `O` | `BA`, `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.GroupRule.enabled` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L116) | `bool` | `S` | `BA`, `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.GroupRule.minimum_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L117) | `optional string` | `O` | `BA`, `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.GroupRule.maximum_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L118) | `optional string` | `O` | `BA`, `FO` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.LicenseGroup`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L53). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L121). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.LicenseGroup.group_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L54) | `elwark.common.v1.ResourceId` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.LicenseGroup.product_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L55) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.LicenseGroup.name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L56) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.LicenseGroup.rules` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L57) | `repeated elwark.folio.admin.v1.GroupRule` | `R` | `BA` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.LicenseGroup.is_default` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L58) | `bool` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.LicenseGroup.updated_at` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L59) | `google.protobuf.Timestamp` | `S` | `BA` | Значение, которое клиент отправляет обратно как `revision`. G-FOLIO |
+| `elwark.folio.admin.v1.LicenseGroup.name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L124) | `string` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.LicenseGroup.rules` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L125) | `repeated elwark.folio.admin.v1.GroupRule` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.LicenseGroup.is_default` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L126) | `bool` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.LicenseGroup.updated_at` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L127) | `google.protobuf.Timestamp` | `S` | `BA` | Значение, которое клиент отправляет обратно как `revision`. G-FOLIO |
 
 #### `elwark.folio.admin.v1.OrderSummary`
 
@@ -1280,24 +1280,24 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.Product`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L103). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L130). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.Product.product_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L104) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.Product.current_major` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L105) | `int32` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.Product.current_major` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L132) | `int32` | `S` | `BA` | G-FOLIO |
 | `elwark.folio.admin.v1.Product.default_currency` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L106) | `string` | `S` | `BL` · целевой wire открыт | Валюта относится к Billing; поле удаляется из Folio на K1.1. G-BILL. |
-| `elwark.folio.admin.v1.Product.default_seats` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L107) | `int32` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.Product.updated_at` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L108) | `google.protobuf.Timestamp` | `S` | `BA` | Значение, которое клиент отправляет обратно как `revision`. G-FOLIO |
+| `elwark.folio.admin.v1.Product.default_seats` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L133) | `int32` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.Product.updated_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L134) | `google.protobuf.Timestamp` | `S` | `BA` | Значение, которое клиент отправляет обратно как `revision`. G-FOLIO |
 
 #### `elwark.folio.admin.v1.ProductPatch`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L110). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L137). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.ProductPatch.default_currency` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L111) | `string` | `S` | `BL` · целевой wire открыт | Валюта относится к Billing; поле удаляется из Folio на K1.1. G-BILL. |
-| `elwark.folio.admin.v1.ProductPatch.default_seats` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L112) | `int32` | `S` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.ProductPatch.default_seats` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L138) | `int32` | `S` | `FO` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.ProviderPriceMapping`
 
@@ -1334,66 +1334,66 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.FeatureFlag`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L132). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L141). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.FeatureFlag.flag_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L133) | `string` | `S` | `BA` | G-FOLIO |
 | `elwark.folio.admin.v1.FeatureFlag.product_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L134) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureFlag.name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L135) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureFlag.paused` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L136) | `bool` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureFlag.minimum_version` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L137) | `optional string` | `O` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureFlag.maximum_version` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L138) | `optional string` | `O` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureFlag.updated_at` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L139) | `google.protobuf.Timestamp` | `S` | `BA` | Значение, которое клиент отправляет обратно как `revision`. G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlag.name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L144) | `string` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlag.paused` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L145) | `bool` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlag.minimum_version` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L146) | `optional string` | `O` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlag.maximum_version` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L147) | `optional string` | `O` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlag.updated_at` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L149) | `google.protobuf.Timestamp` | `S` | `BA` | Значение, которое клиент отправляет обратно как `revision`. G-FOLIO |
 
 #### `elwark.folio.admin.v1.FeatureFlagPatch`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L141). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L152). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.FeatureFlagPatch.name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L142) | `string` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureFlagPatch.paused` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L143) | `bool` | `S` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureFlagPatch.minimum_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L144) | `optional string` | `O` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.FeatureFlagPatch.maximum_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L145) | `optional string` | `O` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlagPatch.name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L153) | `string` | `S` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlagPatch.paused` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L154) | `bool` | `S` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlagPatch.minimum_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L155) | `optional string` | `O` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.FeatureFlagPatch.maximum_version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L156) | `optional string` | `O` | `FO` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.ReleaseSummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L147). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L168). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.ReleaseSummary.release_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L148) | `elwark.common.v1.ResourceId` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ReleaseSummary.product_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L149) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.ReleaseSummary.major_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L150) | `int32` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.ReleaseSummary.version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L151) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.ReleaseSummary.channel` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L152) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.ReleaseSummary.minimum_os` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L153) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.ReleaseSummary.architecture` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L154) | `string` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.ReleaseSummary.major_version` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L171) | `int32` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.ReleaseSummary.version` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L172) | `string` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.ReleaseSummary.channel` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L173) | `string` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.ReleaseSummary.minimum_os` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L174) | `string` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.ReleaseSummary.architecture` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L175) | `string` | `S` | `BA` | G-FOLIO |
 | `elwark.folio.admin.v1.ReleaseSummary.status` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L155) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.ReleaseSummary.published_at` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L156) | `google.protobuf.Timestamp` | `M` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.ReleaseSummary.published_at` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L177) | `google.protobuf.Timestamp` | `M` | `BA` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.ArtifactSummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L158). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L180). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.folio.admin.v1.ArtifactSummary.release_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L159) | `elwark.common.v1.ResourceId` | `M` | `BA` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.ArtifactSummary.object_key` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L160) | `string` | `S` | `BA` | Внутренний идентификатор объекта. Решение о raw object key в BFF и ограничения — G-FOLIO. Credentials и signed URLs сюда не входят. |
-| `elwark.folio.admin.v1.ArtifactSummary.size_bytes` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L161) | `int64` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.ArtifactSummary.sha256` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L162) | `string` | `S` | `BA` | Дайджест SHA-256. Wire-формат/регистр и проверка размера — G-FOLIO. |
+| `elwark.folio.admin.v1.ArtifactSummary.object_key` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L182) | `string` | `S` | `BA` | Внутренний идентификатор объекта. Решение о raw object key в BFF и ограничения — G-FOLIO. Credentials и signed URLs сюда не входят. |
+| `elwark.folio.admin.v1.ArtifactSummary.size_bytes` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L183) | `int64` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.ArtifactSummary.sha256` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L184) | `string` | `S` | `BA` | Дайджест SHA-256. Wire-формат/регистр и проверка размера — G-FOLIO. |
 
 #### `elwark.folio.admin.v1.CleanupSummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L164). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L187). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.CleanupSummary.object_key` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L165) | `string` | `S` | `BA` | Внутренний идентификатор cleanup. Допустимость этого поля в BFF — G-FOLIO. |
+| `elwark.folio.admin.v1.CleanupSummary.object_key` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L188) | `string` | `S` | `BA` | Внутренний идентификатор cleanup. Допустимость этого поля в BFF — G-FOLIO. |
 | `elwark.folio.admin.v1.CleanupSummary.status` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L166) | `string` | `S` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.CleanupSummary.delete_after` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L167) | `google.protobuf.Timestamp` | `M` | `BA` | G-FOLIO |
-| `elwark.folio.admin.v1.CleanupSummary.deleted_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L168) | `google.protobuf.Timestamp` | `M` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.CleanupSummary.delete_after` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L190) | `google.protobuf.Timestamp` | `M` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.CleanupSummary.deleted_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L191) | `google.protobuf.Timestamp` | `M` | `BA` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.RegistrationSummary`
 
@@ -1409,12 +1409,12 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.ReleaseDetails`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L177). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L194). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ReleaseDetails.release` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L178) | `elwark.folio.admin.v1.ReleaseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
-| `elwark.folio.admin.v1.ReleaseDetails.artifacts` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L179) | `repeated elwark.folio.admin.v1.ArtifactSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ReleaseDetails.release` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L195) | `elwark.folio.admin.v1.ReleaseSummary` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ReleaseDetails.artifacts` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/models.proto#L196) | `repeated elwark.folio.admin.v1.ArtifactSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ReleaseDetails.registrations` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L180) | `repeated elwark.folio.admin.v1.RegistrationSummary` | `R` | `BA` | Черновая регистрация ключей версий OHTTP. Исключить из целевой схемы на K1.1/G-FOLIO. |
 
 #### `elwark.folio.admin.v1.ProductAccountSummary`
@@ -1443,26 +1443,26 @@ business oneof полностью.
 | `elwark.folio.admin.v1.ProductAuditEvent.trace_id` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/models.proto#L195) | `string` | `S` | `X` | G-DROP |
 ### `elwark/folio/admin/v1/overview_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/overview_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/overview_service.proto).
 
 #### `elwark.folio.admin.v1.GetOverviewRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/overview_service.proto#L11). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/overview_service.proto#L14). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
 #### `elwark.folio.admin.v1.GetOverviewResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/overview_service.proto#L13). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/overview_service.proto#L19). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.GetOverviewResponse.active_licenses` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/overview_service.proto#L14) | `int64` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.GetOverviewResponse.active_licenses` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/overview_service.proto#L20) | `int64` | `S` | `BA` | G-FOLIO |
 | `elwark.folio.admin.v1.GetOverviewResponse.pending_orders` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/overview_service.proto#L15) | `int64` | `S` | `BA` | Счётчик черновой сводки Folio. Убрать из целевой схемы Folio. Соответствующие операции чтения принадлежат Billing. K1.1/G-FOLIO и K1.4. |
 | `elwark.folio.admin.v1.GetOverviewResponse.failed_payment_events` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/overview_service.proto#L16) | `int64` | `S` | `BA` | Счётчик черновой сводки Folio. Убрать из целевой схемы Folio. Соответствующие операции чтения принадлежат Billing. K1.1/G-FOLIO и K1.4. |
-| `elwark.folio.admin.v1.GetOverviewResponse.service_state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/overview_service.proto#L17) | `string` | `S` | `BA` | G-FOLIO |
+| `elwark.folio.admin.v1.GetOverviewResponse.service_state` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/overview_service.proto#L22) | `string` | `S` | `BA` | G-FOLIO |
 ### `elwark/folio/admin/v1/product_account_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/product_account_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/product_account_service.proto).
 
 #### `elwark.folio.admin.v1.ListAccountsRequest`
 
@@ -1539,33 +1539,33 @@ business oneof полностью.
 | `elwark.folio.admin.v1.SetProductAccessResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/product_account_service.proto#L56) | `elwark.folio.admin.v1.ProductAccountSummary` | `M` | `PA` | G-FOLIO · правило вложенного типа |
 ### `elwark/folio/admin/v1/release_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto).
 
 #### `elwark.folio.admin.v1.ListReleasesRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L18). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L17). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListReleasesRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L19) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListReleasesRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L18) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListReleasesRequest.product_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L20) | `optional string` | `O` | `FO` | G-FOLIO |
-| `elwark.folio.admin.v1.ListReleasesRequest.channel` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L21) | `optional string` | `O` | `FO` | G-FOLIO |
+| `elwark.folio.admin.v1.ListReleasesRequest.channel` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L20) | `optional string` | `O` | `FO` | G-FOLIO |
 | `elwark.folio.admin.v1.ListReleasesRequest.status` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L22) | `optional string` | `O` | `FO` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.ListReleasesResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L25). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L24). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListReleasesResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L26) | `repeated elwark.folio.admin.v1.ReleaseSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListReleasesResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L25) | `repeated elwark.folio.admin.v1.ReleaseSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListReleasesResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L27) | `int64` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListReleasesResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L28) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListReleasesResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L29) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 
 #### `elwark.folio.admin.v1.GetReleaseRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L32). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L29). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -1573,48 +1573,48 @@ business oneof полностью.
 
 #### `elwark.folio.admin.v1.GetReleaseResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L36). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L33). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.GetReleaseResponse.release` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L37) | `elwark.folio.admin.v1.ReleaseDetails` | `M` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.GetReleaseResponse.release` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L34) | `elwark.folio.admin.v1.ReleaseDetails` | `M` | `BA` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ListArtifactsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L40). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L37). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListArtifactsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L41) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListArtifactsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L38) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListArtifactsRequest.release_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L42) | `optional elwark.common.v1.ResourceId` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 
 #### `elwark.folio.admin.v1.ListArtifactsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L45). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L42). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListArtifactsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L46) | `repeated elwark.folio.admin.v1.ArtifactSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListArtifactsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L43) | `repeated elwark.folio.admin.v1.ArtifactSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListArtifactsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L47) | `int64` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListArtifactsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L48) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListArtifactsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L49) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 
 #### `elwark.folio.admin.v1.ListStorageCleanupRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L52). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L47). Получатели по RPC: `FO`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListStorageCleanupRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L53) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListStorageCleanupRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L48) | `elwark.common.v1.PageRequest` | `M` | `FO` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListStorageCleanupRequest.status` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L54) | `optional string` | `O` | `FO` | G-FOLIO |
 
 #### `elwark.folio.admin.v1.ListStorageCleanupResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L57). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L52). Получатели по RPC: `BA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.folio.admin.v1.ListStorageCleanupResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L58) | `repeated elwark.folio.admin.v1.CleanupSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
+| `elwark.folio.admin.v1.ListStorageCleanupResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/folio/admin/v1/release_service.proto#L53) | `repeated elwark.folio.admin.v1.CleanupSummary` | `R` | `BA` | G-FOLIO · правило вложенного типа |
 | `elwark.folio.admin.v1.ListStorageCleanupResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L59) | `int64` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListStorageCleanupResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L60) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
 | `elwark.folio.admin.v1.ListStorageCleanupResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L61) | `int32` | `S` | `BA` | G-FOLIO · метаданные выборки, общая пагинация выше |
@@ -1642,55 +1642,55 @@ business oneof полностью.
 | `elwark.folio.admin.v1.ListDesktopRegistrationsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/folio/admin/v1/release_service.proto#L75) | `int32` | `S` | `BA` | Черновая регистрация ключей версий OHTTP. Исключить из целевой схемы на K1.1/G-FOLIO. |
 ### `elwark/identity/accounts/v1/account_read_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto).
 
 #### `elwark.identity.accounts.v1.GetAccountRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L17). Получатели по RPC: `IR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L16). Получатели по RPC: `IR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.GetAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L18) | `elwark.common.v1.AccountId` | `M` | `IR` | G-READ · правило вложенного типа |
+| `elwark.identity.accounts.v1.GetAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L17) | `elwark.common.v1.AccountId` | `M` | `IR` | G-READ · правило вложенного типа |
 
 #### `elwark.identity.accounts.v1.GetAccountResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L21). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L20). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.GetAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L22) | `elwark.identity.accounts.v1.AccountSummary` | `M` | `PR` | G-READ · правило вложенного типа |
+| `elwark.identity.accounts.v1.GetAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L21) | `elwark.identity.accounts.v1.AccountSummary` | `M` | `PR` | G-READ · правило вложенного типа |
 
 #### `elwark.identity.accounts.v1.BatchGetAccountsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L25). Получатели по RPC: `IR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L24). Получатели по RPC: `IR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.BatchGetAccountsRequest.account_ids` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L26) | `repeated elwark.common.v1.AccountId` | `R` | `IR` | До 100 элементов; допустимость каждого ID проверяет вызывающий продукт. |
+| `elwark.identity.accounts.v1.BatchGetAccountsRequest.account_ids` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L25) | `repeated elwark.common.v1.AccountId` | `R` | `IR` | До 100 элементов; допустимость каждого ID проверяет вызывающий продукт. |
 
 #### `elwark.identity.accounts.v1.BatchGetAccountsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L29). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L28). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.BatchGetAccountsResponse.results` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L30) | `repeated elwark.identity.accounts.v1.AccountLookupResult` | `R` | `PR` | В порядке входа; недоступному ID соответствует unavailable. Кодирование unavailable и повторяющиеся ID — G-READ. |
+| `elwark.identity.accounts.v1.BatchGetAccountsResponse.results` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L29) | `repeated elwark.identity.accounts.v1.AccountLookupResult` | `R` | `PR` | В порядке входа; недоступному ID соответствует unavailable. Кодирование unavailable и повторяющиеся ID — G-READ. |
 
 #### `elwark.identity.accounts.v1.GetAccountStateRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L33). Получатели по RPC: `IR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L32). Получатели по RPC: `IR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.GetAccountStateRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L34) | `elwark.common.v1.AccountId` | `M` | `IR` | G-READ · правило вложенного типа |
+| `elwark.identity.accounts.v1.GetAccountStateRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L33) | `elwark.common.v1.AccountId` | `M` | `IR` | G-READ · правило вложенного типа |
 
 #### `elwark.identity.accounts.v1.GetAccountStateResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L37). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L36). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.GetAccountStateResponse.state` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L38) | `elwark.identity.accounts.v1.AccountDeliveryState` | `M` | `PR` | G-READ · правило вложенного типа |
+| `elwark.identity.accounts.v1.GetAccountStateResponse.state` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/account_read_service.proto#L37) | `elwark.identity.accounts.v1.AccountDeliveryState` | `M` | `PR` | G-READ · правило вложенного типа |
 
 #### `elwark.identity.accounts.v1.GetApplicationMembershipRequest`
 
@@ -1709,41 +1709,41 @@ business oneof полностью.
 | `elwark.identity.accounts.v1.GetApplicationMembershipResponse.membership` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/account_read_service.proto#L46) | `elwark.identity.accounts.v1.MembershipSummary` | `M` | `X` | G-DROP · правило вложенного типа |
 ### `elwark/identity/accounts/v1/models.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto).
 
 #### `elwark.identity.accounts.v1.AccountSummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L15). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L16). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.AccountSummary.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L16) | `elwark.common.v1.AccountId` | `M` | `PR` | G-READ · правило вложенного типа |
-| `elwark.identity.accounts.v1.AccountSummary.display_name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L17) | `string` | `S` | `PR` | G-READ |
-| `elwark.identity.accounts.v1.AccountSummary.avatar_uri` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L18) | `optional string` | `O` | `PR` | G-READ |
-| `elwark.identity.accounts.v1.AccountSummary.locale` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L19) | `string` | `S` | `PR` | G-READ |
-| `elwark.identity.accounts.v1.AccountSummary.time_zone` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L20) | `string` | `S` | `PR` | G-READ |
-| `elwark.identity.accounts.v1.AccountSummary.state` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L21) | `elwark.identity.accounts.v1.AccountState` | `S` | `PR` | G-READ · enum выше |
+| `elwark.identity.accounts.v1.AccountSummary.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L17) | `elwark.common.v1.AccountId` | `M` | `PR` | G-READ · правило вложенного типа |
+| `elwark.identity.accounts.v1.AccountSummary.display_name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L18) | `string` | `S` | `PR` | G-READ |
+| `elwark.identity.accounts.v1.AccountSummary.avatar_uri` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L19) | `optional string` | `O` | `PR` | G-READ |
+| `elwark.identity.accounts.v1.AccountSummary.locale` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L20) | `string` | `S` | `PR` | G-READ |
+| `elwark.identity.accounts.v1.AccountSummary.time_zone` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L21) | `string` | `S` | `PR` | G-READ |
+| `elwark.identity.accounts.v1.AccountSummary.state` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L22) | `elwark.identity.accounts.v1.AccountState` | `S` | `PR` | G-READ · enum выше |
 | `elwark.identity.accounts.v1.AccountSummary.revision` (срез M00; решено удалить, зарезервировать имя и номер 7 до выпуска) | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L22) | `int64` | `S` | `PR` | G-READ |
 
 #### `elwark.identity.accounts.v1.AccountLookupResult`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L24). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L25). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.AccountLookupResult.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L25) | `elwark.common.v1.AccountId` | `M` | `PR` | G-READ · правило вложенного типа |
-| `elwark.identity.accounts.v1.AccountLookupResult.account` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L26) | `optional elwark.identity.accounts.v1.AccountSummary` | `M` | `PR` | Наличие отделяет успешную выдачу от недоступного результата; wire-детали unavailable — G-READ. |
+| `elwark.identity.accounts.v1.AccountLookupResult.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L26) | `elwark.common.v1.AccountId` | `M` | `PR` | G-READ · правило вложенного типа |
+| `elwark.identity.accounts.v1.AccountLookupResult.account` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L27) | `optional elwark.identity.accounts.v1.AccountSummary` | `M` | `PR` | Наличие отделяет успешную выдачу от недоступного результата; wire-детали unavailable — G-READ. |
 
 #### `elwark.identity.accounts.v1.AccountDeliveryState`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L28). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L30). Получатели по RPC: `PR`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.accounts.v1.AccountDeliveryState.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L29) | `elwark.common.v1.AccountId` | `M` | `PR` | G-READ · правило вложенного типа |
-| `elwark.identity.accounts.v1.AccountDeliveryState.state` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L30) | `elwark.identity.accounts.v1.AccountState` | `S` | `PR` | G-READ · enum выше |
+| `elwark.identity.accounts.v1.AccountDeliveryState.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L31) | `elwark.common.v1.AccountId` | `M` | `PR` | G-READ · правило вложенного типа |
+| `elwark.identity.accounts.v1.AccountDeliveryState.state` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L32) | `elwark.identity.accounts.v1.AccountState` | `S` | `PR` | G-READ · enum выше |
 | `elwark.identity.accounts.v1.AccountDeliveryState.revision` (срез M00; решено удалить, зарезервировать имя и номер 3 до выпуска) | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L31) | `int64` | `S` | `PR` | G-READ |
-| `elwark.identity.accounts.v1.AccountDeliveryState.available_channels` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L32) | `repeated string` | `R` | `PR` | Коды доступных каналов; список без адресов и контактов. Закрытый словарь и правила выдачи — G-READ. |
+| `elwark.identity.accounts.v1.AccountDeliveryState.available_channels` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/accounts/v1/models.proto#L33) | `repeated string` | `R` | `PR` | Коды доступных каналов; список без адресов и контактов. Закрытый словарь и правила выдачи — G-READ. |
 
 #### `elwark.identity.accounts.v1.MembershipSummary`
 
@@ -1757,179 +1757,179 @@ business oneof полностью.
 | `elwark.identity.accounts.v1.MembershipSummary.revision` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/accounts/v1/models.proto#L38) | `int64` | `S` | `X` | G-DROP |
 ### `elwark/identity/admin/v1/account_admin_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto).
 
 #### `elwark.identity.admin.v1.ListAccountsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L23). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L24). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListAccountsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L24) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListAccountsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L25) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListAccountsRequest.application_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L25) | `optional string` | `O` | `IA` | Для Identity draft связан с общей фильтрацией приложений; membership удаляется, судьба фильтра — G-ADMIN. |
-| `elwark.identity.admin.v1.ListAccountsRequest.state` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L26) | `optional string` | `O` | `IA` | G-ADMIN |
+| `elwark.identity.admin.v1.ListAccountsRequest.state` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L26) | `optional string` | `O` | `IA` | G-ADMIN |
 
 #### `elwark.identity.admin.v1.ListAccountsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L29). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L29). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListAccountsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L30) | `repeated elwark.identity.admin.v1.AdminAccount` | `R` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListAccountsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L30) | `repeated elwark.identity.admin.v1.AdminAccount` | `R` | `BI` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListAccountsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L31) | `int64` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListAccountsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L32) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListAccountsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L33) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 
 #### `elwark.identity.admin.v1.GetAccountRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L36). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L34). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.GetAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L37) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.GetAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L35) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.GetAccountResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L40). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L38). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.GetAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L41) | `elwark.identity.admin.v1.AdminAccount` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.GetAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L39) | `elwark.identity.admin.v1.AdminAccount` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.UpdateAccountRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L44). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L42). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.UpdateAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L45) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.UpdateAccountRequest.patch` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L46) | `elwark.identity.admin.v1.AccountProfilePatch` | `M` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
-| `elwark.identity.admin.v1.UpdateAccountRequest.fields` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L47) | `google.protobuf.FieldMask` | `M` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
-| `elwark.identity.admin.v1.UpdateAccountRequest.mutation` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L48) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UpdateAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L43) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UpdateAccountRequest.patch` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L44) | `elwark.identity.admin.v1.AccountProfilePatch` | `M` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
+| `elwark.identity.admin.v1.UpdateAccountRequest.fields` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L45) | `google.protobuf.FieldMask` | `M` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
+| `elwark.identity.admin.v1.UpdateAccountRequest.mutation` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L46) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.UpdateAccountResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L51). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L49). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.UpdateAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L52) | `elwark.identity.admin.v1.AdminAccount` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UpdateAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L50) | `elwark.identity.admin.v1.AdminAccount` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.BlockAccountRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L55). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L53). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.BlockAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L56) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.BlockAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L54) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.BlockAccountRequest.blocked_until` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L57) | `google.protobuf.Timestamp` | `M` | `IA` | Текущее message поле срока. Незаполненное поле отсутствует на wire; это свойство черновика. На K1.1 убрать по принятой политике ручной разблокировки. [Решения владельца][decisions]. |
-| `elwark.identity.admin.v1.BlockAccountRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L58) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.BlockAccountRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L55) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.BlockAccountResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L61). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L58). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.BlockAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L62) | `elwark.identity.admin.v1.AdminAccount` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.BlockAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L59) | `elwark.identity.admin.v1.AdminAccount` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.UnblockAccountRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L65). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L62). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.UnblockAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L66) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.UnblockAccountRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L67) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UnblockAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L63) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UnblockAccountRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L64) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.UnblockAccountResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L70). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L67). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.UnblockAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L71) | `elwark.identity.admin.v1.AdminAccount` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UnblockAccountResponse.account` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L68) | `elwark.identity.admin.v1.AdminAccount` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.DeleteAccountRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L74). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L71). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.DeleteAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L75) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.DeleteAccountRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L76) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.DeleteAccountRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L72) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.DeleteAccountRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L73) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.DeleteAccountResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L79). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L76). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.DeleteAccountResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L80) | `elwark.common.v1.MutationReceipt` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.DeleteAccountResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L77) | `elwark.common.v1.MutationReceipt` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.ListExternalIdentitiesRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L83). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L80). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListExternalIdentitiesRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L84) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.ListExternalIdentitiesRequest.page` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L85) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListExternalIdentitiesRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L81) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListExternalIdentitiesRequest.page` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L82) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.ListExternalIdentitiesResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L88). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L85). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListExternalIdentitiesResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L89) | `repeated elwark.identity.admin.v1.ExternalIdentitySummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListExternalIdentitiesResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L86) | `repeated elwark.identity.admin.v1.ExternalIdentitySummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListExternalIdentitiesResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L90) | `int64` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListExternalIdentitiesResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L91) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListExternalIdentitiesResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L92) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 
 #### `elwark.identity.admin.v1.UnlinkExternalIdentityRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L95). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L90). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.UnlinkExternalIdentityRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L96) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UnlinkExternalIdentityRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L91) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.UnlinkExternalIdentityRequest.identity_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L97) | `elwark.common.v1.ResourceId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.UnlinkExternalIdentityRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L98) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UnlinkExternalIdentityRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L93) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.UnlinkExternalIdentityResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L101). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L96). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.UnlinkExternalIdentityResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/account_admin_service.proto#L102) | `elwark.common.v1.MutationReceipt` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.UnlinkExternalIdentityResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/account_admin_service.proto#L97) | `elwark.common.v1.MutationReceipt` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 ### `elwark/identity/admin/v1/contact_admin_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/contact_admin_service.proto).
 
 #### `elwark.identity.admin.v1.ListContactPointsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto#L14). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/contact_admin_service.proto#L14). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListContactPointsRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto#L15) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.ListContactPointsRequest.page` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto#L16) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListContactPointsRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/contact_admin_service.proto#L15) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListContactPointsRequest.page` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/contact_admin_service.proto#L16) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.ListContactPointsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto#L19). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/contact_admin_service.proto#L19). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListContactPointsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto#L20) | `repeated elwark.identity.admin.v1.ContactPoint` | `R` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListContactPointsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/contact_admin_service.proto#L20) | `repeated elwark.identity.admin.v1.ContactPoint` | `R` | `BI` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListContactPointsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto#L21) | `int64` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListContactPointsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto#L22) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListContactPointsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/contact_admin_service.proto#L23) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 ### `elwark/identity/admin/v1/membership_admin_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/membership_admin_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/membership_admin_service.proto).
 
 #### `elwark.identity.admin.v1.ListMembershipsRequest`
 
@@ -1989,33 +1989,33 @@ business oneof полностью.
 | `elwark.identity.admin.v1.DisableMembershipResponse.membership` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/membership_admin_service.proto#L46) | `elwark.identity.admin.v1.Membership` | `M` | `X` | G-DROP · правило вложенного типа |
 ### `elwark/identity/admin/v1/message_admin_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto).
 
 #### `elwark.identity.admin.v1.ListMessageRequestsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L18). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto#L16). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListMessageRequestsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L19) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListMessageRequestsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto#L17) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListMessageRequestsRequest.application_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L20) | `optional string` | `O` | `IA` | G-ADMIN |
-| `elwark.identity.admin.v1.ListMessageRequestsRequest.account_id` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L21) | `optional elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListMessageRequestsRequest.account_id` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto#L19) | `optional elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListMessageRequestsRequest.status` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L22) | `optional string` | `O` | `IA` | G-ADMIN |
 
 #### `elwark.identity.admin.v1.ListMessageRequestsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L25). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto#L23). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListMessageRequestsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L26) | `repeated elwark.identity.admin.v1.MessageRequestSummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListMessageRequestsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto#L24) | `repeated elwark.identity.admin.v1.MessageRequestSummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListMessageRequestsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L27) | `int64` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListMessageRequestsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L28) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListMessageRequestsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L29) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 
 #### `elwark.identity.admin.v1.GetMessageRequestRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L32). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto#L28). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -2023,11 +2023,11 @@ business oneof полностью.
 
 #### `elwark.identity.admin.v1.GetMessageRequestResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L36). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto#L32). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.GetMessageRequestResponse.message` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L37) | `elwark.identity.admin.v1.MessageRequestSummary` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.GetMessageRequestResponse.message` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/message_admin_service.proto#L33) | `elwark.identity.admin.v1.MessageRequestSummary` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.RetryMessageRequestRequest`
 
@@ -2081,65 +2081,65 @@ business oneof полностью.
 | `elwark.identity.admin.v1.RequestMessageReconciliationResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/message_admin_service.proto#L64) | `elwark.common.v1.MutationReceipt` | `M` | `X` | G-DROP · правило вложенного типа |
 ### `elwark/identity/admin/v1/models.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto).
 
 #### `elwark.identity.admin.v1.AdminAccount`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L10). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L35). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.AdminAccount.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L11) | `elwark.common.v1.AccountId` | `M` | `BI` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.AdminAccount.display_name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L12) | `string` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.first_name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L13) | `optional string` | `O` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.last_name` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L14) | `optional string` | `O` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.locale` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L15) | `string` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.time_zone` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L16) | `string` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.avatar_uri` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L17) | `optional string` | `O` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.active` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L18) | `bool` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.created_at` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L19) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.last_sign_in_at` | [10](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L20) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.AdminAccount.block_reason` | [11](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L21) | `optional string` | `O` | `BI` | Только безопасные административные метаданные Identity. Состав выдачи и нормализация текста — G-ADMIN. |
+| `elwark.identity.admin.v1.AdminAccount.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L36) | `elwark.common.v1.AccountId` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.AdminAccount.display_name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L37) | `string` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.first_name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L38) | `optional string` | `O` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.last_name` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L39) | `optional string` | `O` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.locale` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L40) | `string` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.time_zone` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L41) | `string` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.avatar_uri` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L42) | `optional string` | `O` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.active` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L43) | `bool` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.created_at` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L44) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.last_sign_in_at` | [10](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L45) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.block_reason` | [11](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L46) | `optional string` | `O` | `BI` | Только безопасные административные метаданные Identity. Состав выдачи и нормализация текста — G-ADMIN. |
 | `elwark.identity.admin.v1.AdminAccount.blocked_until` | [12](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L22) | `google.protobuf.Timestamp` | `M` | `BI` | Текущее message поле срока. Незаполненное поле отсутствует на wire; это свойство черновика. На K1.1 убрать по принятой политике ручной разблокировки. [Решения владельца][decisions]. |
-| `elwark.identity.admin.v1.AdminAccount.updated_at` | [13](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L23) | `google.protobuf.Timestamp` | `S` | `BI` | Значение, которое клиент отправляет обратно как `revision`. G-ADMIN |
+| `elwark.identity.admin.v1.AdminAccount.updated_at` | [12](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L47) | `google.protobuf.Timestamp` | `S` | `BI` | Значение, которое клиент отправляет обратно как `revision`. G-ADMIN |
 
 #### `elwark.identity.admin.v1.AccountProfilePatch`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L25). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L50). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.AccountProfilePatch.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L26) | `string` | `S` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
-| `elwark.identity.admin.v1.AccountProfilePatch.first_name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L27) | `optional string` | `O` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
-| `elwark.identity.admin.v1.AccountProfilePatch.last_name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L28) | `optional string` | `O` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
-| `elwark.identity.admin.v1.AccountProfilePatch.locale` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L29) | `string` | `S` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
-| `elwark.identity.admin.v1.AccountProfilePatch.time_zone` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L30) | `string` | `S` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
-| `elwark.identity.admin.v1.AccountProfilePatch.avatar_uri` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L31) | `optional string` | `O` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
+| `elwark.identity.admin.v1.AccountProfilePatch.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L51) | `string` | `S` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
+| `elwark.identity.admin.v1.AccountProfilePatch.first_name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L52) | `optional string` | `O` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
+| `elwark.identity.admin.v1.AccountProfilePatch.last_name` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L53) | `optional string` | `O` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
+| `elwark.identity.admin.v1.AccountProfilePatch.locale` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L54) | `string` | `S` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
+| `elwark.identity.admin.v1.AccountProfilePatch.time_zone` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L55) | `string` | `S` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
+| `elwark.identity.admin.v1.AccountProfilePatch.avatar_uri` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L56) | `optional string` | `O` | `IA` | Черновой staff profile patch. Целевой staff-интерфейс управляет только ролями. K1.1/G-ADMIN. |
 
 #### `elwark.identity.admin.v1.ContactPoint`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L33). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L59). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.identity.admin.v1.ContactPoint.contact_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L34) | `elwark.common.v1.ResourceId` | `M` | `BI` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.ContactPoint.channel_code` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L35) | `string` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.ContactPoint.address` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L36) | `string` | `S` | `BI` · только ContactAdmin | Контактный адрес. Допуск только Identity ContactAdmin и авторизованное Identity-представление Backoffice. Маскирование и лимит — G-ADMIN. |
-| `elwark.identity.admin.v1.ContactPoint.verified` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L37) | `bool` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.ContactPoint.primary` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L38) | `bool` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.ContactPoint.verified_at` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L39) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.ContactPoint.delivery_state` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L40) | `string` | `S` | `BI` | Контактный статус черновика. Словарь и связь с упрощённой очередью — G-ADMIN/G-MSG. |
-| `elwark.identity.admin.v1.ContactPoint.updated_at` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L41) | `google.protobuf.Timestamp` | `S` | `BI` | Значение, которое клиент отправляет обратно как `revision`. G-ADMIN |
+| `elwark.identity.admin.v1.ContactPoint.channel_code` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L61) | `string` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.ContactPoint.address` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L62) | `string` | `S` | `BI` · только ContactAdmin | Контактный адрес. Допуск только Identity ContactAdmin и авторизованное Identity-представление Backoffice. Маскирование и лимит — G-ADMIN. |
+| `elwark.identity.admin.v1.ContactPoint.verified` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L63) | `bool` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.ContactPoint.primary` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L64) | `bool` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.ContactPoint.verified_at` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L65) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.ContactPoint.delivery_state` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L66) | `string` | `S` | `BI` | Контактный статус черновика. Словарь и связь с упрощённой очередью — G-ADMIN/G-MSG. |
+| `elwark.identity.admin.v1.ContactPoint.updated_at` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L67) | `google.protobuf.Timestamp` | `S` | `BI` | Метка последнего изменения контакта. Мутаций контактов в admin API нет (`ContactAdminService` содержит только `ListContactPoints`), поэтому значение не отправляется обратно как `revision`. G-ADMIN |
 
 #### `elwark.identity.admin.v1.ExternalIdentitySummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L43). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L70). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.identity.admin.v1.ExternalIdentitySummary.identity_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L44) | `elwark.common.v1.ResourceId` | `M` | `BI` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.ExternalIdentitySummary.provider_code` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L45) | `string` | `S` | `BI` | В целевом входе Google/Microsoft. Ни внешний `ProviderKey`, ни OAuth токен не выдаются. |
-| `elwark.identity.admin.v1.ExternalIdentitySummary.linked_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L46) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.ExternalIdentitySummary.provider_code` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L72) | `string` | `S` | `BI` | В целевом входе Google/Microsoft. Ни внешний `ProviderKey`, ни OAuth токен не выдаются. |
+| `elwark.identity.admin.v1.ExternalIdentitySummary.linked_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L73) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
 
 #### `elwark.identity.admin.v1.Membership`
 
@@ -2182,29 +2182,29 @@ business oneof полностью.
 
 #### `elwark.identity.admin.v1.PasskeySummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L72). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L76). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.identity.admin.v1.PasskeySummary.credential_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L73) | `elwark.common.v1.ResourceId` | `M` | `BI` | Идентификатор для отзыва. В safe view нет credential proof, private key или challenge. |
-| `elwark.identity.admin.v1.PasskeySummary.name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L74) | `string` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.PasskeySummary.created_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L75) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.PasskeySummary.last_used_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L76) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.PasskeySummary.name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L78) | `string` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.PasskeySummary.created_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L79) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.PasskeySummary.last_used_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L80) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
 
 #### `elwark.identity.admin.v1.MessageRequestSummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L78). Получатели по RPC: `BI`, `X`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L83). Получатели по RPC: `BI`, `X`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.identity.admin.v1.MessageRequestSummary.message_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L79) | `elwark.common.v1.ResourceId` | `M` | `BI`, `X` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.MessageRequestSummary.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L80) | `elwark.common.v1.AccountId` | `M` | `BI`, `X` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.MessageRequestSummary.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L85) | `elwark.common.v1.AccountId` | `M` | `BI`, `X` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.MessageRequestSummary.application_id` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L81) | `string` | `S` | `BI`, `X` | G-ADMIN |
 | `elwark.identity.admin.v1.MessageRequestSummary.message_type` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L82) | `string` | `S` | `BI`, `X` | G-ADMIN |
-| `elwark.identity.admin.v1.MessageRequestSummary.channel_code` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L83) | `string` | `S` | `BI`, `X` | G-ADMIN |
-| `elwark.identity.admin.v1.MessageRequestSummary.status` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L84) | `string` | `S` | `BI`, `X` | G-ADMIN |
-| `elwark.identity.admin.v1.MessageRequestSummary.attempts` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L85) | `int32` | `S` | `BI`, `X` | G-ADMIN |
-| `elwark.identity.admin.v1.MessageRequestSummary.created_at` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L86) | `google.protobuf.Timestamp` | `M` | `BI`, `X` | G-ADMIN |
+| `elwark.identity.admin.v1.MessageRequestSummary.channel_code` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L87) | `string` | `S` | `BI`, `X` | G-ADMIN |
+| `elwark.identity.admin.v1.MessageRequestSummary.status` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L88) | `elwark.identity.messaging.v1.MessageStatus` | `S` | `BI`, `X` | G-ADMIN |
+| `elwark.identity.admin.v1.MessageRequestSummary.attempts` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L89) | `int32` | `S` | `BI`, `X` | G-ADMIN |
+| `elwark.identity.admin.v1.MessageRequestSummary.created_at` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L90) | `google.protobuf.Timestamp` | `M` | `BI`, `X` | G-ADMIN |
 | `elwark.identity.admin.v1.MessageRequestSummary.updated_at` | [9](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L87) | `google.protobuf.Timestamp` | `M` | `BI`, `X` | G-ADMIN |
 | `elwark.identity.admin.v1.MessageRequestSummary.error_code` | [10](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L88) | `optional string` | `O` | `BI`, `X` | G-ADMIN |
 | `elwark.identity.admin.v1.MessageRequestSummary.revision` | [11](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L89) | `int64` | `S` | `BI`, `X` | G-ADMIN |
@@ -2224,29 +2224,29 @@ business oneof полностью.
 
 #### `elwark.identity.admin.v1.WorkerSummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L99). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L101). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.identity.admin.v1.WorkerSummary.instance_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L100) | `string` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.WorkerSummary.leader` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L101) | `bool` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.WorkerSummary.heartbeat_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L102) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.WorkerSummary.state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L103) | `string` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.WorkerSummary.leader` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L103) | `bool` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.WorkerSummary.heartbeat_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L104) | `google.protobuf.Timestamp` | `M` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.WorkerSummary.state` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L105) | `string` | `S` | `BI` | G-ADMIN |
 
 #### `elwark.identity.admin.v1.ClientSummary`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L105). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L108). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.identity.admin.v1.ClientSummary.client_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L106) | `string` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.ClientSummary.display_name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L107) | `string` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.ClientSummary.permissions` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L108) | `repeated string` | `R` | `BI` | Метаданные зарегистрированного клиента. Не определяют фактический доступ сами по себе. Без ключей. |
-| `elwark.identity.admin.v1.ClientSummary.redirect_uris` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L109) | `repeated string` | `R` | `BI` | Только зарегистрированные redirect URI из safe view, без credential и пользовательских данных. Состав/видимость — G-ADMIN. |
-| `elwark.identity.admin.v1.ClientSummary.enabled` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/models.proto#L110) | `bool` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.ClientSummary.display_name` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L110) | `string` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.ClientSummary.permissions` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L111) | `repeated string` | `R` | `BI` | Метаданные зарегистрированного клиента. Не определяют фактический доступ сами по себе. Без ключей. |
+| `elwark.identity.admin.v1.ClientSummary.redirect_uris` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L112) | `repeated string` | `R` | `BI` | Только зарегистрированные redirect URI из safe view, без credential и пользовательских данных. Состав/видимость — G-ADMIN. |
+| `elwark.identity.admin.v1.ClientSummary.enabled` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/models.proto#L113) | `bool` | `S` | `BI` | G-ADMIN |
 ### `elwark/identity/admin/v1/operations_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto).
 
 #### `elwark.identity.admin.v1.ListAuditEventsRequest`
 
@@ -2273,55 +2273,55 @@ business oneof полностью.
 
 #### `elwark.identity.admin.v1.ListWorkersRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L34). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L17). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
 #### `elwark.identity.admin.v1.ListWorkersResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L36). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L19). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListWorkersResponse.workers` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L37) | `repeated elwark.identity.admin.v1.WorkerSummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListWorkersResponse.workers` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L20) | `repeated elwark.identity.admin.v1.WorkerSummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.GetMessageQueueOverviewRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L40). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L23). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
 #### `elwark.identity.admin.v1.GetMessageQueueOverviewResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L42). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L25). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.GetMessageQueueOverviewResponse.queued` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L43) | `int64` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.GetMessageQueueOverviewResponse.retrying` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L44) | `int64` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.GetMessageQueueOverviewResponse.queued` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L26) | `int64` | `S` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.GetMessageQueueOverviewResponse.retrying` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L27) | `int64` | `S` | `BI` | G-ADMIN |
 | `elwark.identity.admin.v1.GetMessageQueueOverviewResponse.unknown` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L45) | `int64` | `S` | `BI` | G-ADMIN |
-| `elwark.identity.admin.v1.GetMessageQueueOverviewResponse.oldest_due_age_seconds` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L46) | `optional int64` | `O` | `BI` | G-ADMIN |
+| `elwark.identity.admin.v1.GetMessageQueueOverviewResponse.oldest_due_age_seconds` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L28) | `optional int64` | `O` | `BI` | G-ADMIN |
 
 #### `elwark.identity.admin.v1.ListClientsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L49). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L31). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListClientsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L50) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListClientsRequest.page` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L32) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.ListClientsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L53). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L35). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListClientsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L54) | `repeated elwark.identity.admin.v1.ClientSummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListClientsResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L36) | `repeated elwark.identity.admin.v1.ClientSummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListClientsResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L55) | `int64` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListClientsResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L56) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListClientsResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L57) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 
 #### `elwark.identity.admin.v1.GetClientRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L60). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L40). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -2329,14 +2329,14 @@ business oneof полностью.
 
 #### `elwark.identity.admin.v1.GetClientResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L64). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L44). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.GetClientResponse.client` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/operations_service.proto#L65) | `elwark.identity.admin.v1.ClientSummary` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.GetClientResponse.client` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/operations_service.proto#L45) | `elwark.identity.admin.v1.ClientSummary` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 ### `elwark/identity/admin/v1/session_admin_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto).
 
 #### `elwark.identity.admin.v1.ListSessionsRequest`
 
@@ -2377,61 +2377,61 @@ business oneof полностью.
 
 #### `elwark.identity.admin.v1.RevokeAccountSessionsRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L39). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L16). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.RevokeAccountSessionsRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L40) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.RevokeAccountSessionsRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L41) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.RevokeAccountSessionsRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L17) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.RevokeAccountSessionsRequest.mutation` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L18) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.RevokeAccountSessionsResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L44). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L21). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.RevokeAccountSessionsResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L45) | `elwark.common.v1.MutationReceipt` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.RevokeAccountSessionsResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L22) | `elwark.common.v1.MutationReceipt` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.ListPasskeysRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L48). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L25). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListPasskeysRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L49) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.ListPasskeysRequest.page` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L50) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListPasskeysRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L26) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListPasskeysRequest.page` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L27) | `elwark.common.v1.PageRequest` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.ListPasskeysResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L53). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L30). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.ListPasskeysResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L54) | `repeated elwark.identity.admin.v1.PasskeySummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.ListPasskeysResponse.items` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L31) | `repeated elwark.identity.admin.v1.PasskeySummary` | `R` | `BI` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.ListPasskeysResponse.total` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L55) | `int64` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListPasskeysResponse.page` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L56) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 | `elwark.identity.admin.v1.ListPasskeysResponse.page_size` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L57) | `int32` | `S` | `BI` | G-ADMIN · метаданные выборки, общая пагинация выше |
 
 #### `elwark.identity.admin.v1.RevokePasskeyRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L60). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L35). Получатели по RPC: `IA`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.RevokePasskeyRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L61) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.RevokePasskeyRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L36) | `elwark.common.v1.AccountId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 | `elwark.identity.admin.v1.RevokePasskeyRequest.credential_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L62) | `elwark.common.v1.ResourceId` | `M` | `IA` | G-ADMIN · правило вложенного типа |
-| `elwark.identity.admin.v1.RevokePasskeyRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L63) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.RevokePasskeyRequest.mutation` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L38) | `elwark.common.v1.MutationContext` | `M` | `IA` | G-ADMIN · правило вложенного типа |
 
 #### `elwark.identity.admin.v1.RevokePasskeyResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L66). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L41). Получатели по RPC: `BI`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.admin.v1.RevokePasskeyResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/session_admin_service.proto#L67) | `elwark.common.v1.MutationReceipt` | `M` | `BI` | G-ADMIN · правило вложенного типа |
+| `elwark.identity.admin.v1.RevokePasskeyResponse.receipt` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/session_admin_service.proto#L42) | `elwark.common.v1.MutationReceipt` | `M` | `BI` | G-ADMIN · правило вложенного типа |
 ### `elwark/identity/admin/v1/staff_admin_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/staff_admin_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/admin/v1/staff_admin_service.proto).
 
 #### `elwark.identity.admin.v1.ListGrantsRequest`
 
@@ -2509,78 +2509,78 @@ business oneof полностью.
 | `elwark.identity.admin.v1.GetEffectivePermissionsResponse.revision` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/admin/v1/staff_admin_service.proto#L57) | `int64` | `S` | `X` | G-DROP |
 ### `elwark/identity/events/v1/account_events_receiver_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto).
 
 #### `elwark.identity.events.v1.AccountCreated`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L21). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L25). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.AccountCreated.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L22) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.AccountCreated.locale` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L23) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.AccountCreated.time_zone` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L24) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountCreated.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L26) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountCreated.locale` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L27) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountCreated.time_zone` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L28) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
 
 #### `elwark.identity.events.v1.AccountUpdated`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L27). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L31). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.AccountUpdated.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L28) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.AccountUpdated.locale` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L29) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.AccountUpdated.time_zone` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L30) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
-| `elwark.identity.events.v1.AccountUpdated.avatar_uri` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L31) | `optional string` | `O` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountUpdated.display_name` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L32) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountUpdated.locale` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L33) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountUpdated.time_zone` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L34) | `string` | `S` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
+| `elwark.identity.events.v1.AccountUpdated.avatar_uri` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L35) | `optional string` | `O` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT |
 
 #### `elwark.identity.events.v1.AccountDisabled`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L34). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L38). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
 #### `elwark.identity.events.v1.AccountDeleted`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L36). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L40). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 Полей нет.
 
 #### `elwark.identity.events.v1.AccountEnabled`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L38). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L42). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 Полей нет. Тип события `elwark.identity.account.enabled.v1`: Identity публикует его атомарно при ручной разблокировке входа сотрудником; подписчик вправе игнорировать.
 
 #### `elwark.identity.events.v1.AccountEvent`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L40). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L44). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.AccountEvent.event_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L41) | `string` | `S` | `EV` | Идентификатор дедупликации у подписчика. Формат, длина и правила совместимости — G-EVENT. |
-| `elwark.identity.events.v1.AccountEvent.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L42) | `elwark.common.v1.AccountId` | `M` | `EV` | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.updated_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L44) | `google.protobuf.Timestamp` | `M` | `EV` | Порядок событий одного аккаунта: поле `updated_at` — это `UpdatedAt` аккаунта (строго возрастает по аккаунту); подписчик упорядочивает по нему, старое событие не отменяет tombstone. G-EVENT. |
-| `elwark.identity.events.v1.AccountEvent.created` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L46) | `elwark.identity.events.v1.AccountCreated` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.updated` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L47) | `elwark.identity.events.v1.AccountUpdated` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.disabled` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L48) | `elwark.identity.events.v1.AccountDisabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.deleted` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L50) | `elwark.identity.events.v1.AccountDeleted` | `U (event)` | `EV` | G-EVENT · правило вложенного типа |
-| `elwark.identity.events.v1.AccountEvent.enabled` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L49) | `elwark.identity.events.v1.AccountEnabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.event_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L45) | `elwark.identity.events.v1.AccountEventId` | `M` | `EV` | Идентификатор дедупликации у подписчика: `AccountEventId.value` — `bytes` из 16 байт (UUID в порядке RFC 4122); неверная длина или нулевой UUID — `INVALID_ARGUMENT`. Правила совместимости — G-EVENT. |
+| `elwark.identity.events.v1.AccountEvent.account_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L46) | `elwark.common.v1.AccountId` | `M` | `EV` | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.updated_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L47) | `google.protobuf.Timestamp` | `M` | `EV` | Порядок событий одного аккаунта: поле `updated_at` — это `UpdatedAt` аккаунта (строго возрастает по аккаунту); подписчик упорядочивает по нему, старое событие не отменяет tombstone. G-EVENT. |
+| `elwark.identity.events.v1.AccountEvent.created` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L49) | `elwark.identity.events.v1.AccountCreated` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.updated` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L50) | `elwark.identity.events.v1.AccountUpdated` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.disabled` | [6](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L51) | `elwark.identity.events.v1.AccountDisabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.deleted` | [8](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L53) | `elwark.identity.events.v1.AccountDeleted` | `U (event)` | `EV` | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.AccountEvent.enabled` | [7](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L52) | `elwark.identity.events.v1.AccountEnabled` | `U (event)` | `EV` · черновик, обязательный продуктовый подписчик не подтверждён | G-EVENT · правило вложенного типа |
 
 #### `elwark.identity.events.v1.DeliverAccountEventRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L54). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L57). Получатели по RPC: `EV`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.DeliverAccountEventRequest.event` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L55) | `elwark.identity.events.v1.AccountEvent` | `M` | `EV` | G-EVENT · правило вложенного типа |
+| `elwark.identity.events.v1.DeliverAccountEventRequest.event` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L58) | `elwark.identity.events.v1.AccountEvent` | `M` | `EV` | G-EVENT · правило вложенного типа |
 
 #### `elwark.identity.events.v1.DeliverAccountEventResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L58). Получатели по RPC: `EW`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L61). Получатели по RPC: `EW`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.events.v1.DeliverAccountEventResponse.event_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L59) | `string` | `S` | `EW` | Подтверждение относится к тому же event_id. Правило обработки mismatch — G-EVENT. |
-| `elwark.identity.events.v1.DeliverAccountEventResponse.outcome` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.1/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L60) | `elwark.identity.events.v1.DeliveryAckOutcome` | `S` | `EW` | Только понятный ACK durable receive/apply у подписчика. Физическая очистка и доступность другого получателя этим не подтверждаются. G-EVENT. |
+| `elwark.identity.events.v1.DeliverAccountEventResponse.event_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L62) | `elwark.identity.events.v1.AccountEventId` | `M` | `EW` | Подтверждение относится к тому же event_id. Правило обработки mismatch — G-EVENT. |
+| `elwark.identity.events.v1.DeliverAccountEventResponse.outcome` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/events/v1/account_events_receiver_service.proto#L63) | `elwark.identity.events.v1.DeliveryAckOutcome` | `S` | `EW` | Только понятный ACK durable receive/apply у подписчика. Физическая очистка и доступность другого получателя этим не подтверждаются. G-EVENT. |
 ### `elwark/identity/messaging/v1/messaging_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto).
 
 #### `elwark.identity.messaging.v1.FolioLicenseIssuedV1`
 
@@ -2612,13 +2612,13 @@ business oneof полностью.
 
 #### `elwark.identity.messaging.v1.EnqueueMessageRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L37). Получатели по RPC: `MQ`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L32). Получатели по RPC: `MQ`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
-| `elwark.identity.messaging.v1.EnqueueMessageRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L38) | `elwark.common.v1.AccountId` | `M` | `MQ` | G-MSG · правило вложенного типа |
+| `elwark.identity.messaging.v1.EnqueueMessageRequest.account_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L33) | `elwark.common.v1.AccountId` | `M` | `MQ` | G-MSG · правило вложенного типа |
 | `elwark.identity.messaging.v1.EnqueueMessageRequest.source_message_id` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L39) | `string` | `S` | `X` | Старый внешний ID, отдельного поля в целевом контракте нет. G-MSG. |
-| `elwark.identity.messaging.v1.EnqueueMessageRequest.idempotency_key` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L40) | `string` | `S` | `MQ` | Пара trusted caller/key. Первый принятый запрос выигрывает; повтор доступен до purge строки. Длина, формат ключа и чужой caller — G-MSG. |
+| `elwark.identity.messaging.v1.EnqueueMessageRequest.idempotency_key` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L34) | `string` | `S` | `MQ` | Пара trusted caller/key. Первый принятый запрос выигрывает; повтор доступен до purge строки. Длина, формат ключа и чужой caller — G-MSG. |
 | `elwark.identity.messaging.v1.EnqueueMessageRequest.source_occurred_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L41) | `google.protobuf.Timestamp` | `M` | `X` | Время источника в старом draft. Целевой `scheduled_at` означает «не раньше» и получает собственное правило presence. G-MSG. |
 | `elwark.identity.messaging.v1.EnqueueMessageRequest.channel_code` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L42) | `optional string` | `O` | `MQ` | Подсказка draft; итоговый канал определяет Identity. Допустимый wire channel/hint — G-MSG. |
 | `elwark.identity.messaging.v1.EnqueueMessageRequest.folio_license_issued` | [10](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L44) | `elwark.identity.messaging.v1.FolioLicenseIssuedV1` | `U (payload)` | `X` | G-DROP · правило вложенного типа |
@@ -2627,19 +2627,19 @@ business oneof полностью.
 
 #### `elwark.identity.messaging.v1.EnqueueMessageResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L49). Получатели по RPC: `MC`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L41). Получатели по RPC: `MC`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.identity.messaging.v1.EnqueueMessageResponse.message_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L50) | `elwark.common.v1.ResourceId` | `M` | `MC` | G-MSG · правило вложенного типа |
-| `elwark.identity.messaging.v1.EnqueueMessageResponse.status` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L51) | `elwark.identity.messaging.v1.MessageStatus` | `S` | `MC` | G-MSG · enum выше |
-| `elwark.identity.messaging.v1.EnqueueMessageResponse.accepted_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L52) | `google.protobuf.Timestamp` | `M` | `MC` | G-MSG |
+| `elwark.identity.messaging.v1.EnqueueMessageResponse.status` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L43) | `elwark.identity.messaging.v1.MessageStatus` | `S` | `MC` | G-MSG · enum выше |
+| `elwark.identity.messaging.v1.EnqueueMessageResponse.accepted_at` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L44) | `google.protobuf.Timestamp` | `M` | `MC` | G-MSG |
 | `elwark.identity.messaging.v1.EnqueueMessageResponse.expires_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L53) | `google.protobuf.Timestamp` | `M` | `X` | Старый срок жизни сообщения; в цели TTL pending отсутствует. G-MSG. |
-| `elwark.identity.messaging.v1.EnqueueMessageResponse.replayed` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L54) | `bool` | `S` | `MC` | G-MSG |
+| `elwark.identity.messaging.v1.EnqueueMessageResponse.replayed` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L45) | `bool` | `S` | `MC` | G-MSG |
 
 #### `elwark.identity.messaging.v1.GetMessageStatusRequest`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L56). Получатели по RPC: `MQ`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L48). Получатели по RPC: `MQ`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
@@ -2647,12 +2647,12 @@ business oneof полностью.
 
 #### `elwark.identity.messaging.v1.GetMessageStatusResponse`
 
-[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L59). Получатели по RPC: `MC`. Ограничения отдельных полей указаны ниже.
+[Объявление](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L52). Получатели по RPC: `MC`. Ограничения отдельных полей указаны ниже.
 
 | Поле | № | Тип | Присутствие | Получатель | Ограничение или пробел |
 | --- | --- | --- | --- | --- | --- |
 | `elwark.identity.messaging.v1.GetMessageStatusResponse.message_id` | [1](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L60) | `elwark.common.v1.ResourceId` | `M` | `MC` | G-MSG · правило вложенного типа |
-| `elwark.identity.messaging.v1.GetMessageStatusResponse.status` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L61) | `elwark.identity.messaging.v1.MessageStatus` | `S` | `MC` | G-MSG · enum выше |
+| `elwark.identity.messaging.v1.GetMessageStatusResponse.status` | [2](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/messaging/v1/messaging_service.proto#L54) | `elwark.identity.messaging.v1.MessageStatus` | `S` | `MC` | G-MSG · enum выше |
 | `elwark.identity.messaging.v1.GetMessageStatusResponse.error_code` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L62) | `optional string` | `O` | `MC` | Старое поле ошибки; после удаления нет сохранённого failed result. Состав безопасного ответа — G-MSG. |
 | `elwark.identity.messaging.v1.GetMessageStatusResponse.updated_at` | [4](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L63) | `google.protobuf.Timestamp` | `M` | `MC` | G-MSG |
 | `elwark.identity.messaging.v1.GetMessageStatusResponse.channel_code` | [5](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L64) | `optional string` | `O` | `MC` | Код канала черновика. Состав нового безопасного ответа и wire mapping — G-MSG. |
@@ -2677,7 +2677,7 @@ business oneof полностью.
 | `elwark.identity.messaging.v1.CancelMessageResponse.replayed` | [3](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/messaging/v1/messaging_service.proto#L73) | `bool` | `S` | `X` | G-DROP |
 ### `elwark/identity/security/v1/staff_authorization_service.proto`
 
-[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/099493bba56a23b7ec209eea0bf7880a11dbbd1b/proto/elwark/identity/security/v1/staff_authorization_service.proto).
+[Исходник](https://github.com/nmakhmutov/Elwark.Contracts/blob/v1.0.3/proto/elwark/identity/security/v1/staff_authorization_service.proto).
 
 #### `elwark.identity.security.v1.AuthorizeOperationRequest`
 

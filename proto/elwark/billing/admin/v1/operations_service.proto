@@ -4,6 +4,7 @@ package elwark.billing.admin.v1;
 
 import "elwark/billing/v1/checkout_service.proto";
 import "elwark/common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Billing.Admin.V1";
 
@@ -39,7 +40,7 @@ message AdminOffer {
   elwark.common.v1.ProductId product_id = 2;
   repeated elwark.billing.v1.Attribute attributes = 3;
   bool active = 4;
-  int64 revision = 5;
+  google.protobuf.Timestamp updated_at = 5;
 }
 
 message OfferPrice {
@@ -49,7 +50,7 @@ message OfferPrice {
   string currency = 4;
   optional string country = 5;
   bool active = 6;
-  int64 revision = 7;
+  google.protobuf.Timestamp updated_at = 7;
   repeated ProviderBinding bindings = 8;
 }
 

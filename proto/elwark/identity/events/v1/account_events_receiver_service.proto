@@ -44,14 +44,13 @@ message AccountEnabled {}
 message AccountEvent {
   AccountEventId event_id = 1;
   elwark.common.v1.AccountId account_id = 2;
-  int64 account_revision = 3;
-  google.protobuf.Timestamp occurred_at = 4;
+  google.protobuf.Timestamp updated_at = 3;
   oneof event {
-    AccountCreated created = 5;
-    AccountUpdated profile_updated = 6;
-    AccountDisabled disabled = 7;
-    AccountEnabled enabled = 8;
-    AccountDeleted deleted = 9;
+    AccountCreated created = 4;
+    AccountUpdated updated = 5;
+    AccountDisabled disabled = 6;
+    AccountEnabled enabled = 7;
+    AccountDeleted deleted = 8;
   }
 }
 

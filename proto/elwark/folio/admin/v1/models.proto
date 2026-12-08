@@ -76,7 +76,7 @@ message LicenseSummary {
   LicenseGroupId group_id = 8;
   google.protobuf.Timestamp issued_at = 9;
   elwark.common.v1.AccountId issued_by = 10;
-  int64 revision = 11;
+  google.protobuf.Timestamp updated_at = 11;
 }
 
 message FeatureOverride {
@@ -124,14 +124,14 @@ message LicenseGroup {
   string name = 3;
   repeated GroupRule rules = 4;
   bool is_default = 5;
-  int64 revision = 6;
+  google.protobuf.Timestamp updated_at = 6;
 }
 
 message Product {
   elwark.common.v1.ProductId product_id = 1;
   int32 current_major = 2;
   int32 default_seats = 3;
-  int64 revision = 4;
+  google.protobuf.Timestamp updated_at = 4;
 }
 
 message ProductPatch {
@@ -146,7 +146,7 @@ message FeatureFlag {
   optional string minimum_version = 5;
   optional string maximum_version = 6;
   repeated string channels = 7;
-  int64 revision = 8;
+  google.protobuf.Timestamp updated_at = 8;
 }
 
 message FeatureFlagPatch {

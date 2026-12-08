@@ -44,7 +44,7 @@ message AdminAccount {
   google.protobuf.Timestamp created_at = 9;
   google.protobuf.Timestamp last_sign_in_at = 10;
   optional string block_reason = 11;
-  int64 revision = 12;
+  google.protobuf.Timestamp updated_at = 12;
 }
 
 message AccountProfilePatch {
@@ -64,7 +64,7 @@ message ContactPoint {
   bool primary = 5;
   google.protobuf.Timestamp verified_at = 6;
   string delivery_state = 7;
-  int64 revision = 8;
+  google.protobuf.Timestamp updated_at = 8;
 }
 
 message ExternalIdentitySummary {
@@ -95,7 +95,7 @@ message MessageRequestSummary {
 message AccountRoles {
   elwark.common.v1.AccountId account_id = 1;
   repeated string roles = 2;
-  int64 revision = 3;
+  google.protobuf.Timestamp updated_at = 3;
 }
 
 message WorkerSummary {

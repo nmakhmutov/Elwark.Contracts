@@ -27,7 +27,7 @@ message ConnectionStatus {
   repeated string capability_codes = 5;
   google.protobuf.Timestamp last_synced_at = 6;
   optional string error_code = 7;
-  int64 revision = 8;
+  google.protobuf.Timestamp updated_at = 8;
 }
 
 message SyncJobStatus {

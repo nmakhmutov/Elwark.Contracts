@@ -35,15 +35,14 @@ message PageRequest {
 
 message MutationContext {
   MutationId mutation_id = 1;
-  optional int64 expected_revision = 2;
+  optional google.protobuf.Timestamp revision = 2;
   string reason = 3;
 }
 
 message MutationReceipt {
   OperationId operation_id = 1;
-  int64 revision = 2;
-  google.protobuf.Timestamp completed_at = 3;
-  bool replayed = 4;
+  google.protobuf.Timestamp updated_at = 2;
+  bool replayed = 3;
 }
 
 message FieldViolation {

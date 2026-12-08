@@ -55,7 +55,7 @@
 - [x] `GetMessageStatus` возвращает `pending` / `sent` / `not_found`; ручного повтора (`RetryMessageRequest`) нет.
 - [x] AccountAdmin: чтение и замена `roles` (string[]); allowlist в `accounts.roles`: `identity.owner`, `identity.admin`, `folio.admin`, `folio.viewer`, `fit.admin`, `fit.viewer`, `billing.admin`, `billing.viewer`; claim ролей в токене.
 - [x] `StaffAuthorizationService.GetAccessContext` (только Identity admission/session/UV, без product permissions).
-- [x] Формат типа события `<домен>.<событие>.v<N>`, например `elwark.identity.account.deleted.v1`. Решение владельца 2026-12-07: добавлено событие разблокировки `elwark.identity.account.enabled.v1` (парное к `elwark.identity.account.disabled.v1`), `AccountEvent.enabled = 9`; публикуется атомарно при ручной разблокировке сотрудником, подписчик вправе игнорировать, идемпотентность по `event_id`, порядок по `account_revision`.
+- [x] Формат типа события `<домен>.<событие>.v<N>`, например `elwark.identity.account.deleted.v1`. Решение владельца 2026-12-07: добавлено событие разблокировки `elwark.identity.account.enabled.v1` (парное к `elwark.identity.account.disabled.v1`), `AccountEvent.enabled` (номер 7 после перенумерации 2026-12-08); публикуется атомарно при ручной разблокировке сотрудником, подписчик вправе игнорировать, идемпотентность по `event_id`, порядок по `updated_at` (`UpdatedAt` аккаунта).
 - [x] `elwark.folio.admin.v1` под задачу 07 Folio (лицензии, подарки, релизы, feature flags, overview); админ-API Folio сразу gRPC. `product_account_service.proto` сверен на K1.1 с границей Identity и удалён (аккаунты и роли — Identity, лицензии аккаунта — фильтр `ListLicenses`; локальный бан продукта в список задачи 07 не входит).
 - [x] Подготовлены локальные схемы Billing по K1.4. Приёмка и выпуск ожидаются.
 
@@ -66,7 +66,7 @@
 - [x] Два независимых ревью; решения сверх документов приняты владельцем 2026-12-04 (CHANGELOG, «Решения владельца»).
 - [x] Локальные `buf format --diff --exit-code`, `buf lint` и `buf build` прошли. Проверка breaking не является действующим требованием по политике v1.
 
-Техническая приёмка K1.1 закрыта. Правки I3/I7 по удалению полей `revision` и `blocked_until` и подготовленные схемы K1.4 входят в сверенный локальный каталог. I4 и I7 также зависят от выпуска и предыдущих шагов Identity.
+Техническая приёмка K1.1 закрыта. Правки I3/I7 по удалению полей `revision` и `blocked_until`, а также решение владельца от 8 декабря 2026 года (ревизии не нужны: свежесть и порядок определяет `updated_at` сущности; поля-предусловия `MutationContext.revision` и `connection_revision` типа `Timestamp`, поля сущностей и ответов `updated_at`, `account_revision` удалено, `AccountEvent.occurred_at` → `updated_at`, `MutationReceipt.completed_at` удалено; версия 1.0.3). `revision` — метка времени `updated_at`, которую клиент видел при чтении; счётчика нет; несовпадение → ABORTED. и подготовленные схемы K1.4 входят в сверенный локальный каталог. I4 и I7 также зависят от выпуска и предыдущих шагов Identity.
 
 ### K1.2. Минимальная проверка схем: buf.yaml и CI format/lint/build
 

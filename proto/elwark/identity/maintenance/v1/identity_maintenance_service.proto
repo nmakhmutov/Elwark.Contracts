@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package elwark.identity.maintenance.v1;
+
+import "elwark/identity/events/v1/account_events_receiver_service.proto";
+import "elwark/identity/messaging/v1/messaging_service.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Maintenance.V1";
+
+service IdentityMaintenanceService {
+  rpc DispatchMessages(google.protobuf.Empty) returns (stream DispatchMessagesResponse);
+  rpc DispatchAccountEvents(google.protobuf.Empty) returns (stream DispatchAccountEventsResponse);
+  rpc PurgeProcessedMessages(google.protobuf.Empty) returns (PurgeProcessedMessagesResponse);
+  rpc PurgeExpiredRateLimits(google.protobuf.Empty) returns (PurgeExpiredRateLimitsResponse);
+  rpc PurgeExpiredConfirmations(google.protobuf.Empty) returns (PurgeExpiredConfirmationsResponse);
+  rpc PurgeExpiredRecoveryOperations(google.protobuf.Empty) returns (PurgeExpiredRecoveryOperationsResponse);
+  rpc PurgeExpiredTotpEnrollments(google.protobuf.Empty) returns (PurgeExpiredTotpEnrollmentsResponse);
+  rpc PurgeExpiredManagementMutations(google.protobuf.Empty) returns (PurgeExpiredManagementMutationsResponse);
+  rpc PurgeAcknowledgedEvents(google.protobuf.Empty) returns (PurgeAcknowledgedEventsResponse);
+  rpc PruneOidcGrants(google.protobuf.Empty) returns (google.protobuf.Empty);
+  rpc ReportHeartbeat(ReportHeartbeatRequest) returns (ReportHeartbeatResponse);
+}
+
+enum MessageDispatchOutcome {
+  MESSAGE_DISPATCH_OUTCOME_UNSPECIFIED = 0;
+  MESSAGE_DISPATCH_OUTCOME_SENT = 1;
+  MESSAGE_DISPATCH_OUTCOME_RETRY_SCHEDULED = 2;
+  MESSAGE_DISPATCH_OUTCOME_DISCARDED = 3;
+  MESSAGE_DISPATCH_OUTCOME_ROW_CHANGED = 4;
+  MESSAGE_DISPATCH_OUTCOME_NOT_ATTEMPTED = 5;
+}
+
+enum AccountEventDispatchOutcome {
+  ACCOUNT_EVENT_DISPATCH_OUTCOME_UNSPECIFIED = 0;
+  ACCOUNT_EVENT_DISPATCH_OUTCOME_ACKNOWLEDGED = 1;
+  ACCOUNT_EVENT_DISPATCH_OUTCOME_RETRY_SCHEDULED = 2;
+  ACCOUNT_EVENT_DISPATCH_OUTCOME_PERMANENTLY_FAILED = 3;
+  ACCOUNT_EVENT_DISPATCH_OUTCOME_ROW_CHANGED = 4;
+}
+
+enum WorkerExecutionState {
+  WORKER_EXECUTION_STATE_UNSPECIFIED = 0;
+  WORKER_EXECUTION_STATE_IDLE = 1;
+  WORKER_EXECUTION_STATE_EXECUTING = 2;
+}
+
+message WorkerInstanceId {
+  string value = 1;
+}
+
+message DispatchMessagesResponse {
+  elwark.identity.messaging.v1.MessageId message_id = 1;
+  MessageDispatchOutcome outcome = 2;
+  uint32 attempt = 3;
+  int64 duration_ms = 4;
+  optional string error_code = 5;
+  bool attempted = 6;
+}
+
+message DispatchAccountEventsResponse {
+  elwark.identity.events.v1.AccountEventId event_id = 1;
+  string consumer_id = 2;
+  AccountEventDispatchOutcome outcome = 3;
+}
+
+message PurgeProcessedMessagesResponse {
+  int64 deleted_count = 1;
+}
+
+message PurgeExpiredRateLimitsResponse {
+  int64 deleted_count = 1;
+}
+
+message PurgeExpiredConfirmationsResponse {
+  int64 deleted_count = 1;
+}
+
+message PurgeExpiredRecoveryOperationsResponse {
+  int64 deleted_count = 1;
+}
+
+message PurgeExpiredTotpEnrollmentsResponse {
+  int64 deleted_count = 1;
+}
+
+message PurgeExpiredManagementMutationsResponse {
+  int64 deleted_count = 1;
+}
+
+message PurgeAcknowledgedEventsResponse {
+  int64 deleted_count = 1;
+}
+
+message ReportHeartbeatRequest {
+  WorkerInstanceId instance_id = 1;
+  WorkerExecutionState state = 2;
+}
+
+message ReportHeartbeatResponse {
+  google.protobuf.Timestamp heartbeat_at = 1;
+}

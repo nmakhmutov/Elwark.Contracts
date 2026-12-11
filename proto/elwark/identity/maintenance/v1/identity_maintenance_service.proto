@@ -4,8 +4,8 @@ package elwark.identity.maintenance.v1;
 
 import "elwark/identity/events/v1/account_events_receiver_service.proto";
 import "elwark/identity/messaging/v1/messaging_service.proto";
-import "google/protobuf/timestamp.proto";
 import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Maintenance.V1";
 

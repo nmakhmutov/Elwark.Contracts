@@ -11,7 +11,7 @@ Release versions are independent of the wire package version `.v1`.
 
 1. Review schema changes, semantic notes in `CHANGELOG.md`, and
    producer and consumer behavior. Complete the outstanding first-release
-   decisions and Billing review in [the release plan](docs/MIGRATION.md).
+   decisions and Billing review in the release plan.
 2. Change `VERSION` to the intended new version and merge the reviewed commit
    into `master`. Once schema checks pass, CI publishes an annotated `vX.Y.Z`
    tag at that exact commit and creates a GitHub Release. Tags are immutable;
@@ -26,6 +26,13 @@ PRs, `main`, and manual runs perform checks only. Only the publish job receives
 workflows; future cross-repository updates require separate integration and
 credentials. Contracts has no runtime to deploy. Changes to `.v1` may be
 incompatible and require coordination; no breaking-change gate is enabled.
+
+## Release rules
+
+A release tag never moves and is never reused. Every consumer pin update is a
+separate PR; it runs the consumer's compile, unknown enum/oneof, deadline/error
+and product tests. Schema PRs carry the schema diff and semantic notes in
+`CHANGELOG.md`.
 
 ## Add Contracts to a consumer
 

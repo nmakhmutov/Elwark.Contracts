@@ -3,6 +3,14 @@
 Записи описывают семантику изменений схем: пределы, отображение прав, сроки и ошибки. Поля и номера — в [proto](proto/elwark).
 Политика v1: изменения вносятся в текущий `.v1` на месте, совместимость со старыми версиями не требуется.
 
+## Не выпущено — стандартные пустые сообщения
+
+Все оставшиеся пустые сообщения заменены на `google.protobuf.Empty`. Это входы `IdentityOperationsService.ListWorkers`,
+`IdentityOperationsService.GetMessageQueueOverview`, `StaffAuthorizationService.GetAccessContext`,
+`elwark.fit.admin.v1.OperationsService.ListProviders` и варианты событий аккаунта `disabled`, `enabled`, `deleted`.
+Имена и номера полей событий, методы, права, сроки и ошибки сохранены. Содержимое сообщений при передаче не меняется.
+Сгенерированные клиенты и серверы должны использовать стандартный тип вместо удалённых именованных сообщений.
+
 ## Не выпущено — Identity maintenance
 
 Добавлен `elwark.identity.maintenance.v1.IdentityMaintenanceService` с десятью операциями обслуживания

@@ -4,6 +4,7 @@ package elwark.fit.admin.v1;
 
 import "elwark/common/v1/types.proto";
 import "elwark/fit/admin/v1/models.proto";
+import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Fit.Admin.V1";
@@ -14,7 +15,7 @@ service OperationsService {
   rpc ListSyncJobs(ListSyncJobsRequest) returns (ListSyncJobsResponse);
   rpc GetSyncJob(GetSyncJobRequest) returns (GetSyncJobResponse);
   rpc RetrySyncJob(RetrySyncJobRequest) returns (RetrySyncJobResponse);
-  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+  rpc ListProviders(google.protobuf.Empty) returns (ListProvidersResponse);
   rpc GetProvider(GetProviderRequest) returns (GetProviderResponse);
 }
 
@@ -69,8 +70,6 @@ message RetrySyncJobRequest {
 message RetrySyncJobResponse {
   SyncJobStatus job = 1;
 }
-
-message ListProvidersRequest {}
 
 message ListProvidersResponse {
   repeated ProviderStatus providers = 1;

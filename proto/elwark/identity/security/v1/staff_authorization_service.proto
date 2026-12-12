@@ -3,19 +3,18 @@ syntax = "proto3";
 package elwark.identity.security.v1;
 
 import "elwark/common/v1/types.proto";
+import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Security.V1";
 
 service StaffAuthorizationService {
-  rpc GetAccessContext(GetAccessContextRequest) returns (GetAccessContextResponse);
+  rpc GetAccessContext(google.protobuf.Empty) returns (GetAccessContextResponse);
 }
 
 message StaffSessionId {
   bytes value = 1;
 }
-
-message GetAccessContextRequest {}
 
 message GetAccessContextResponse {
   bool admitted = 1;

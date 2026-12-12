@@ -3,6 +3,7 @@ syntax = "proto3";
 package elwark.identity.events.v1;
 
 import "elwark/common/v1/types.proto";
+import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Events.V1";
@@ -35,12 +36,6 @@ message AccountUpdated {
   optional string avatar_uri = 4;
 }
 
-message AccountDisabled {}
-
-message AccountDeleted {}
-
-message AccountEnabled {}
-
 message AccountEvent {
   AccountEventId event_id = 1;
   elwark.common.v1.AccountId account_id = 2;
@@ -48,9 +43,9 @@ message AccountEvent {
   oneof event {
     AccountCreated created = 4;
     AccountUpdated updated = 5;
-    AccountDisabled disabled = 6;
-    AccountEnabled enabled = 7;
-    AccountDeleted deleted = 8;
+    google.protobuf.Empty disabled = 6;
+    google.protobuf.Empty enabled = 7;
+    google.protobuf.Empty deleted = 8;
   }
 }
 

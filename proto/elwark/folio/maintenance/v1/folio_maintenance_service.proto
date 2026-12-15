@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package elwark.folio.maintenance.v1;
+
+import "google/protobuf/empty.proto";
+
+option csharp_namespace = "Elwark.Contracts.Folio.Maintenance.V1";
+
+service FolioMaintenanceService {
+  rpc RunCleanup(google.protobuf.Empty) returns (RunCleanupResponse);
+  rpc RunOutboxRetention(google.protobuf.Empty) returns (RunOutboxRetentionResponse);
+  rpc CleanupReleaseArtifacts(google.protobuf.Empty) returns (CleanupReleaseArtifactsResponse);
+}
+
+message RunCleanupResponse {
+  int64 deleted_count = 1;
+}
+
+message RunOutboxRetentionResponse {
+  int64 deleted_count = 1;
+}
+
+message CleanupReleaseArtifactsResponse {
+  int64 deleted_count = 1;
+}

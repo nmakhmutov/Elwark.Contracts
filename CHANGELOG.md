@@ -3,7 +3,75 @@
 Записи описывают семантику изменений схем: пределы, отображение прав, сроки и ошибки. Поля и номера — в [proto](proto/elwark).
 Политика v1: изменения вносятся в текущий `.v1` на месте, совместимость со старыми версиями не требуется.
 
-## Не выпущено — стандартные пустые сообщения
+## 1.0.7 — 15 декабря 2026 — Folio maintenance
+
+Добавлен `elwark.folio.maintenance.v1.FolioMaintenanceService` с тремя операциями обслуживания: `RunCleanup`, `RunOutboxRetention` и `CleanupReleaseArtifacts`. Worker планирует задания одним Quartz scheduler с RAM store
+без доступа к БД и вызывает API продукта на внутреннем gRPC-порту. API отвечает за исполнение. Строки захватываются
+через `FOR UPDATE SKIP LOCKED`, поэтому несколько реплик API безопасны.
+
+### Методы, права и сроки
+
+Новое значение audience — `folio-maintenance`, отдельный клиент — `elwark.folio.worker`.
+Проверяются audience, срок токена, единственные `client_id` и subject с одинаковым значением, grant `client_credentials`,
+согласованные presenters и scope `folio.maintenance`. Токены восстановления, staff, делегированного пользователя
+и других клиентов не допускаются, даже если им ошибочно выдан scope обслуживания.
+
+| Методы | Scope | Deadline клиента | Timeout API |
+|---|---|---|---|
+| `RunCleanup`, `RunOutboxRetention`, `CleanupReleaseArtifacts` | `folio.maintenance` | 2 минуты | 2 минуты |
+
+Каждый метод возвращает неотрицательный `int64 deleted_count`: число удалённых строк (`RunCleanup`, `RunOutboxRetention`) или объектов хранилища релизов (`CleanupReleaseArtifacts`).
+Все запросы пусты. Клиент не задаёт размер пакета, временные границы и срок хранения. Все временные границы
+вычисляет API по внедрённым часам. Пустой успех, повтор очистки и нулевой счётчик нормальны.
+
+### Ошибки
+
+| Условие | gRPC status или результат |
+|---|---|
+| Токен отсутствует, истёк, malformed или audience неверна | `UNAUTHENTICATED` |
+| Валидный токен, неверный grant/client/presenter или нет scope | `PERMISSION_DENIED` |
+| Нет работы или просроченных строк, повтор очистки | `OK` и нулевой счётчик |
+| Отмена клиента / истёк deadline | `CANCELLED` / `DEADLINE_EXCEEDED`, сохранённая работа остаётся в БД |
+| Временная недоступность БД, хранилища или API | `UNAVAILABLE` |
+| Неожиданная ошибка реализации | `INTERNAL`, безопасное сообщение без исключения и содержимого данных |
+
+Ошибки передаются как gRPC status с `ErrorDetail`, код в `SCREAMING_SNAKE`.
+
+## 1.0.7 — 15 декабря 2026 — Fit maintenance
+
+Добавлен `elwark.fit.maintenance.v1.FitMaintenanceService` с одной операцией обслуживания `RunRetentionCleanup`. Worker планирует задания одним Quartz scheduler с RAM store
+без доступа к БД и вызывает API продукта на внутреннем gRPC-порту. API отвечает за исполнение. Строки захватываются
+через `FOR UPDATE SKIP LOCKED`, поэтому несколько реплик API безопасны.
+
+### Методы, права и сроки
+
+Новое значение audience — `fit-maintenance`, отдельный клиент — `elwark.fit.worker`.
+Проверяются audience, срок токена, единственные `client_id` и subject с одинаковым значением, grant `client_credentials`,
+согласованные presenters и scope `fit.maintenance`. Токены восстановления, staff, делегированного пользователя
+и других клиентов не допускаются, даже если им ошибочно выдан scope обслуживания.
+
+| Методы | Scope | Deadline клиента | Timeout API |
+|---|---|---|---|
+| `RunRetentionCleanup` | `fit.maintenance` | 2 минуты | 2 минуты |
+
+`RunRetentionCleanup` возвращает неотрицательный `int64 deleted_count` — число удалённых строк за пределом окна хранения.
+Все запросы пусты. Клиент не задаёт размер пакета, временные границы и срок хранения. Все временные границы
+вычисляет API по внедрённым часам. Пустой успех, повтор очистки и нулевой счётчик нормальны.
+
+### Ошибки
+
+| Условие | gRPC status или результат |
+|---|---|
+| Токен отсутствует, истёк, malformed или audience неверна | `UNAUTHENTICATED` |
+| Валидный токен, неверный grant/client/presenter или нет scope | `PERMISSION_DENIED` |
+| Нет работы или просроченных строк, повтор очистки | `OK` и нулевой счётчик |
+| Отмена клиента / истёк deadline | `CANCELLED` / `DEADLINE_EXCEEDED`, сохранённая работа остаётся в БД |
+| Временная недоступность БД, хранилища или API | `UNAVAILABLE` |
+| Неожиданная ошибка реализации | `INTERNAL`, безопасное сообщение без исключения и содержимого данных |
+
+Ошибки передаются как gRPC status с `ErrorDetail`, код в `SCREAMING_SNAKE`.
+
+## 1.0.6 — 12 декабря 2026 — стандартные пустые сообщения
 
 Все оставшиеся пустые сообщения заменены на `google.protobuf.Empty`. Это входы `IdentityOperationsService.ListWorkers`,
 `IdentityOperationsService.GetMessageQueueOverview`, `StaffAuthorizationService.GetAccessContext`,
@@ -11,7 +79,7 @@
 Имена и номера полей событий, методы, права, сроки и ошибки сохранены. Содержимое сообщений при передаче не меняется.
 Сгенерированные клиенты и серверы должны использовать стандартный тип вместо удалённых именованных сообщений.
 
-## Не выпущено — Identity maintenance
+## 1.0.5 — 11 декабря 2026 — Identity maintenance
 
 Добавлен `elwark.identity.maintenance.v1.IdentityMaintenanceService` с десятью операциями обслуживания
 и отдельным `ReportHeartbeat`. Worker планирует задания одним Quartz scheduler с RAM store без доступа к БД.

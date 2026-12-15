@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package elwark.fit.maintenance.v1;
+
+import "google/protobuf/empty.proto";
+
+option csharp_namespace = "Elwark.Contracts.Fit.Maintenance.V1";
+
+service FitMaintenanceService {
+  rpc RunRetentionCleanup(google.protobuf.Empty) returns (RunRetentionCleanupResponse);
+}
+
+message RunRetentionCleanupResponse {
+  int64 deleted_count = 1;
+}

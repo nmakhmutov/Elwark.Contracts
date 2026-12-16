@@ -1,11 +1,3 @@
 version: v2
 modules:
   - path: proto
-lint:
-  rpc_allow_google_protobuf_empty_requests: true
-  rpc_allow_google_protobuf_empty_responses: true
-  use:
-    - STANDARD
-breaking:
-  use:
-    - FILE

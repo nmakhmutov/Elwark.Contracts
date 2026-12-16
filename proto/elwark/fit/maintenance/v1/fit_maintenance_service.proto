@@ -7,9 +7,9 @@ import "google/protobuf/empty.proto";
 option csharp_namespace = "Elwark.Contracts.Fit.Maintenance.V1";
 
 service FitMaintenanceService {
-  rpc RunRetentionCleanup(google.protobuf.Empty) returns (RunRetentionCleanupResponse);
+  rpc PurgeExpiredHealthData(google.protobuf.Empty) returns (PurgeResponse);
 }
 
-message RunRetentionCleanupResponse {
+message PurgeResponse {
   int64 deleted_count = 1;
 }

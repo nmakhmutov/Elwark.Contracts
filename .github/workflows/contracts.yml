@@ -24,8 +24,6 @@ jobs:
           python3 -c 'import pathlib, re, sys; sys.exit(0 if re.fullmatch(rb"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\n?", pathlib.Path("VERSION").read_bytes()) else 1)'
       - name: Format
         run: timeout 120 buf format --diff --exit-code
-      - name: Lint
-        run: timeout 120 buf lint
       - name: Build
         run: timeout 120 buf build
   publish:

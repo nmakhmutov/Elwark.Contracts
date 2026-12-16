@@ -7,19 +7,12 @@ import "google/protobuf/empty.proto";
 option csharp_namespace = "Elwark.Contracts.Folio.Maintenance.V1";
 
 service FolioMaintenanceService {
-  rpc RunCleanup(google.protobuf.Empty) returns (RunCleanupResponse);
-  rpc RunOutboxRetention(google.protobuf.Empty) returns (RunOutboxRetentionResponse);
-  rpc CleanupReleaseArtifacts(google.protobuf.Empty) returns (CleanupReleaseArtifactsResponse);
+  rpc PurgeExpiredSessions(google.protobuf.Empty) returns (PurgeResponse);
+  rpc PurgeExpiredDpopProofs(google.protobuf.Empty) returns (PurgeResponse);
+  rpc PurgeUpdateCheckStats(google.protobuf.Empty) returns (PurgeResponse);
+  rpc PurgeReleaseArtifacts(google.protobuf.Empty) returns (PurgeResponse);
 }
 
-message RunCleanupResponse {
-  int64 deleted_count = 1;
-}
-
-message RunOutboxRetentionResponse {
-  int64 deleted_count = 1;
-}
-
-message CleanupReleaseArtifactsResponse {
+message PurgeResponse {
   int64 deleted_count = 1;
 }

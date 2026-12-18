@@ -10,7 +10,6 @@ enum AccountState {
   ACCOUNT_STATE_UNSPECIFIED = 0;
   ACCOUNT_STATE_ACTIVE = 1;
   ACCOUNT_STATE_DISABLED = 2;
-  ACCOUNT_STATE_DELETED = 3;
 }
 
 message AccountSummary {

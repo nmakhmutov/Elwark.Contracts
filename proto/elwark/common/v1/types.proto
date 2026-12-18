@@ -4,6 +4,10 @@ package elwark.common.v1;
 
 option csharp_namespace = "Elwark.Contracts.Common.V1";
 
+message EventId {
+  bytes value = 1;
+}
+
 message AccountId {
   int64 value = 1;
 }

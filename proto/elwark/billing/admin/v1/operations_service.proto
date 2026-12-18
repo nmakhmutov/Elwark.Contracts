@@ -28,10 +28,6 @@ message PriceId {
   bytes value = 1;
 }
 
-message PaymentEventId {
-  bytes value = 1;
-}
-
 message ProviderId {
   string value = 1;
 }
@@ -84,7 +80,7 @@ message Order {
 }
 
 message PaymentEvent {
-  PaymentEventId event_id = 1;
+  elwark.common.v1.EventId event_id = 1;
   elwark.billing.v1.OrderId order_id = 2;
   string status = 3;
 }

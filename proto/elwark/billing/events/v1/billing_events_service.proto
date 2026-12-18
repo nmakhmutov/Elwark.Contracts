@@ -18,35 +18,31 @@ enum ReversalReason {
   REVERSAL_REASON_CHARGEBACK = 2;
 }
 
-message BillingEventId {
-  bytes value = 1;
-}
-
 message PurchaseCompleted {
-  BillingEventId event_id = 1;
+  elwark.common.v1.EventId event_id = 1;
   elwark.billing.v1.OrderId order_id = 2;
   elwark.common.v1.AccountId account_id = 3;
   elwark.billing.v1.SkuId sku = 4;
   repeated elwark.billing.v1.Attribute attributes = 5;
   int64 amount_minor = 6;
   string currency = 7;
+  google.protobuf.Timestamp occurred_at = 8;
 }
 
 message PurchaseReversed {
-  BillingEventId event_id = 1;
+  elwark.common.v1.EventId event_id = 1;
   elwark.billing.v1.OrderId order_id = 2;
   ReversalReason reason = 3;
+  google.protobuf.Timestamp occurred_at = 4;
 }
 
 message HandleBillingEventRequest {
-  string event_type = 1;
-  google.protobuf.Timestamp occurred_at = 2;
   oneof event {
-    PurchaseCompleted completed = 3;
-    PurchaseReversed reversed = 4;
+    PurchaseCompleted completed = 1;
+    PurchaseReversed reversed = 2;
   }
 }
 
 message HandleBillingEventResponse {
-  BillingEventId event_id = 1;
+  elwark.common.v1.EventId event_id = 1;
 }

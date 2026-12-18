@@ -4,6 +4,7 @@ package elwark.folio.admin.v1;
 
 import "elwark/common/v1/types.proto";
 import "elwark/folio/admin/v1/models.proto";
+import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 
 option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
@@ -13,7 +14,7 @@ service LicenseGroupService {
   rpc GetGroup(GetGroupRequest) returns (GetGroupResponse);
   rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
   rpc UpdateGroup(UpdateGroupRequest) returns (UpdateGroupResponse);
-  rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse);
+  rpc DeleteGroup(DeleteGroupRequest) returns (google.protobuf.Empty);
 }
 
 message ListGroupsRequest {
@@ -37,7 +38,6 @@ message GetGroupResponse {
 message CreateGroupRequest {
   elwark.common.v1.ProductId product_id = 1;
   string name = 2;
-  elwark.common.v1.MutationContext mutation = 3;
 }
 
 message CreateGroupResponse {
@@ -49,7 +49,6 @@ message UpdateGroupRequest {
   string name = 2;
   repeated GroupRule rules = 3;
   google.protobuf.FieldMask fields = 4;
-  elwark.common.v1.MutationContext mutation = 5;
 }
 
 message UpdateGroupResponse {
@@ -58,9 +57,4 @@ message UpdateGroupResponse {
 
 message DeleteGroupRequest {
   LicenseGroupId group_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
-}
-
-message DeleteGroupResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
 }

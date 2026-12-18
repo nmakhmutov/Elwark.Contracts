@@ -4,6 +4,7 @@ package elwark.folio.admin.v1;
 
 import "elwark/common/v1/types.proto";
 import "elwark/folio/admin/v1/models.proto";
+import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 
 option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
@@ -13,7 +14,7 @@ service FeatureFlagService {
   rpc GetFlag(GetFlagRequest) returns (GetFlagResponse);
   rpc CreateFlag(CreateFlagRequest) returns (CreateFlagResponse);
   rpc UpdateFlag(UpdateFlagRequest) returns (UpdateFlagResponse);
-  rpc DeleteFlag(DeleteFlagRequest) returns (DeleteFlagResponse);
+  rpc DeleteFlag(DeleteFlagRequest) returns (google.protobuf.Empty);
 }
 
 message ListFlagsRequest {
@@ -41,7 +42,6 @@ message CreateFlagRequest {
   optional string minimum_version = 4;
   optional string maximum_version = 5;
   repeated string channels = 6;
-  elwark.common.v1.MutationContext mutation = 7;
 }
 
 message CreateFlagResponse {
@@ -52,7 +52,6 @@ message UpdateFlagRequest {
   FeatureFlagId flag_id = 1;
   FeatureFlagPatch patch = 2;
   google.protobuf.FieldMask fields = 3;
-  elwark.common.v1.MutationContext mutation = 4;
 }
 
 message UpdateFlagResponse {
@@ -61,9 +60,4 @@ message UpdateFlagResponse {
 
 message DeleteFlagRequest {
   FeatureFlagId flag_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
-}
-
-message DeleteFlagResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
 }

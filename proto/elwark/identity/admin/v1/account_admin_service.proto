@@ -4,7 +4,9 @@ package elwark.identity.admin.v1;
 
 import "elwark/common/v1/types.proto";
 import "elwark/identity/admin/v1/models.proto";
+import "elwark/identity/events/v1/account_events_receiver_service.proto";
 import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
 
@@ -43,7 +45,6 @@ message UpdateAccountRequest {
   elwark.common.v1.AccountId account_id = 1;
   AccountProfilePatch patch = 2;
   google.protobuf.FieldMask fields = 3;
-  elwark.common.v1.MutationContext mutation = 4;
 }
 
 message UpdateAccountResponse {
@@ -52,7 +53,6 @@ message UpdateAccountResponse {
 
 message BlockAccountRequest {
   elwark.common.v1.AccountId account_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
 }
 
 message BlockAccountResponse {
@@ -61,7 +61,6 @@ message BlockAccountResponse {
 
 message UnblockAccountRequest {
   elwark.common.v1.AccountId account_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
 }
 
 message UnblockAccountResponse {
@@ -70,11 +69,11 @@ message UnblockAccountResponse {
 
 message DeleteAccountRequest {
   elwark.common.v1.AccountId account_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
 }
 
 message DeleteAccountResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
+  elwark.identity.events.v1.AccountEventId event_id = 1;
+  google.protobuf.Timestamp updated_at = 2;
 }
 
 message ListExternalIdentitiesRequest {
@@ -90,11 +89,10 @@ message ListExternalIdentitiesResponse {
 message UnlinkExternalIdentityRequest {
   elwark.common.v1.AccountId account_id = 1;
   ExternalIdentityId identity_id = 2;
-  elwark.common.v1.MutationContext mutation = 3;
 }
 
 message UnlinkExternalIdentityResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
+  google.protobuf.Timestamp updated_at = 1;
 }
 
 message GetAccountRolesRequest {
@@ -108,7 +106,6 @@ message GetAccountRolesResponse {
 message ReplaceAccountRolesRequest {
   elwark.common.v1.AccountId account_id = 1;
   repeated string roles = 2;
-  elwark.common.v1.MutationContext mutation = 3;
 }
 
 message ReplaceAccountRolesResponse {

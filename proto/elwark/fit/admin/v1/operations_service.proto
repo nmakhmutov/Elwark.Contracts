@@ -64,7 +64,6 @@ message GetSyncJobResponse {
 message RetrySyncJobRequest {
   SyncJobId job_id = 1;
   google.protobuf.Timestamp connection_revision = 2;
-  elwark.common.v1.MutationContext mutation = 3;
 }
 
 message RetrySyncJobResponse {

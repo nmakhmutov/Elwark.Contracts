@@ -3,7 +3,6 @@ syntax = "proto3";
 package elwark.identity.events.v1;
 
 import "elwark/common/v1/types.proto";
-import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Events.V1";
@@ -24,33 +23,50 @@ message AccountEventId {
 }
 
 message AccountCreated {
-  string display_name = 1;
-  string locale = 2;
-  string time_zone = 3;
-}
-
-message AccountUpdated {
-  string display_name = 1;
-  string locale = 2;
-  string time_zone = 3;
-  optional string avatar_uri = 4;
-}
-
-message AccountEvent {
   AccountEventId event_id = 1;
   elwark.common.v1.AccountId account_id = 2;
   google.protobuf.Timestamp updated_at = 3;
-  oneof event {
-    AccountCreated created = 4;
-    AccountUpdated updated = 5;
-    google.protobuf.Empty disabled = 6;
-    google.protobuf.Empty enabled = 7;
-    google.protobuf.Empty deleted = 8;
-  }
+  string display_name = 4;
+  string locale = 5;
+  string time_zone = 6;
+}
+
+message AccountUpdated {
+  AccountEventId event_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  google.protobuf.Timestamp updated_at = 3;
+  string display_name = 4;
+  string locale = 5;
+  string time_zone = 6;
+  optional string avatar_uri = 7;
+}
+
+message AccountDisabled {
+  AccountEventId event_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message AccountEnabled {
+  AccountEventId event_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message AccountDeleted {
+  AccountEventId event_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  google.protobuf.Timestamp updated_at = 3;
 }
 
 message DeliverAccountEventRequest {
-  AccountEvent event = 1;
+  oneof body {
+    AccountCreated created = 1;
+    AccountUpdated updated = 2;
+    AccountDisabled disabled = 3;
+    AccountEnabled enabled = 4;
+    AccountDeleted deleted = 5;
+  }
 }
 
 message DeliverAccountEventResponse {

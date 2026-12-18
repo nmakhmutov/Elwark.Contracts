@@ -4,6 +4,7 @@ package elwark.identity.admin.v1;
 
 import "elwark/common/v1/types.proto";
 import "elwark/identity/admin/v1/models.proto";
+import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
 
@@ -15,11 +16,10 @@ service SessionAdminService {
 
 message RevokeAccountSessionsRequest {
   elwark.common.v1.AccountId account_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
 }
 
 message RevokeAccountSessionsResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
+  google.protobuf.Timestamp updated_at = 1;
 }
 
 message ListPasskeysRequest {
@@ -35,9 +35,8 @@ message ListPasskeysResponse {
 message RevokePasskeyRequest {
   elwark.common.v1.AccountId account_id = 1;
   PasskeyCredentialId credential_id = 2;
-  elwark.common.v1.MutationContext mutation = 3;
 }
 
 message RevokePasskeyResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
+  google.protobuf.Timestamp updated_at = 1;
 }

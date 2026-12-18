@@ -2,20 +2,10 @@ syntax = "proto3";
 
 package elwark.common.v1;
 
-import "google/protobuf/timestamp.proto";
-
 option csharp_namespace = "Elwark.Contracts.Common.V1";
 
 message AccountId {
   int64 value = 1;
-}
-
-message OperationId {
-  bytes value = 1;
-}
-
-message MutationId {
-  string value = 1;
 }
 
 message ProductId {
@@ -31,18 +21,6 @@ message LocalDate {
 message PageRequest {
   optional string token = 1;
   int32 limit = 2;
-}
-
-message MutationContext {
-  MutationId mutation_id = 1;
-  optional google.protobuf.Timestamp revision = 2;
-  string reason = 3;
-}
-
-message MutationReceipt {
-  OperationId operation_id = 1;
-  google.protobuf.Timestamp updated_at = 2;
-  bool replayed = 3;
 }
 
 message FieldViolation {

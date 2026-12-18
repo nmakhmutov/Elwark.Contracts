@@ -16,7 +16,6 @@ service IdentityMaintenanceService {
   rpc PurgeExpiredConfirmations(google.protobuf.Empty) returns (PurgeResponse);
   rpc PurgeExpiredRecoveryOperations(google.protobuf.Empty) returns (PurgeResponse);
   rpc PurgeExpiredTotpEnrollments(google.protobuf.Empty) returns (PurgeResponse);
-  rpc PurgeExpiredManagementMutations(google.protobuf.Empty) returns (PurgeResponse);
   rpc PurgeAcknowledgedEvents(google.protobuf.Empty) returns (PurgeResponse);
   rpc PurgeExpiredOidcGrants(google.protobuf.Empty) returns (PurgeResponse);
 }

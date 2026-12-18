@@ -4,6 +4,7 @@ package elwark.folio.admin.v1;
 
 import "elwark/common/v1/types.proto";
 import "elwark/folio/admin/v1/models.proto";
+import "google/protobuf/empty.proto";
 
 option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
 
@@ -15,7 +16,7 @@ service LicenseService {
   rpc AssignLicenseGroup(AssignLicenseGroupRequest) returns (AssignLicenseGroupResponse);
   rpc ListFeatureOverrides(ListFeatureOverridesRequest) returns (ListFeatureOverridesResponse);
   rpc SetFeatureOverride(SetFeatureOverrideRequest) returns (SetFeatureOverrideResponse);
-  rpc ClearFeatureOverride(ClearFeatureOverrideRequest) returns (ClearFeatureOverrideResponse);
+  rpc ClearFeatureOverride(ClearFeatureOverrideRequest) returns (google.protobuf.Empty);
   rpc PreviewFeatureAccess(PreviewFeatureAccessRequest) returns (PreviewFeatureAccessResponse);
   rpc ListLicenseDevices(ListLicenseDevicesRequest) returns (ListLicenseDevicesResponse);
 }
@@ -45,7 +46,6 @@ message IssueGiftRequest {
   elwark.common.v1.ProductId product_id = 2;
   int32 major_version = 3;
   optional int32 seats = 4;
-  elwark.common.v1.MutationContext mutation = 5;
 }
 
 message IssueGiftResponse {
@@ -54,7 +54,6 @@ message IssueGiftResponse {
 
 message RevokeLicenseRequest {
   LicenseId license_id = 1;
-  elwark.common.v1.MutationContext mutation = 2;
 }
 
 message RevokeLicenseResponse {
@@ -64,7 +63,6 @@ message RevokeLicenseResponse {
 message AssignLicenseGroupRequest {
   LicenseId license_id = 1;
   LicenseGroupId group_id = 2;
-  elwark.common.v1.MutationContext mutation = 3;
 }
 
 message AssignLicenseGroupResponse {
@@ -84,7 +82,6 @@ message ListFeatureOverridesResponse {
 message SetFeatureOverrideRequest {
   LicenseId license_id = 1;
   FeatureOverride override = 2;
-  elwark.common.v1.MutationContext mutation = 3;
 }
 
 message SetFeatureOverrideResponse {
@@ -94,11 +91,6 @@ message SetFeatureOverrideResponse {
 message ClearFeatureOverrideRequest {
   LicenseId license_id = 1;
   FeatureFlagId flag_id = 2;
-  elwark.common.v1.MutationContext mutation = 3;
-}
-
-message ClearFeatureOverrideResponse {
-  elwark.common.v1.MutationReceipt receipt = 1;
 }
 
 message PreviewFeatureAccessRequest {

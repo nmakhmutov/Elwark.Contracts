@@ -9,6 +9,7 @@ option csharp_namespace = "Elwark.Contracts.Fit.Maintenance.V1";
 service FitMaintenanceService {
   rpc PurgeExpiredHealthData(google.protobuf.Empty) returns (PurgeResponse);
   rpc RunSyncJobs(google.protobuf.Empty) returns (RunSyncJobsResponse);
+  rpc PurgeExpiredSessions(google.protobuf.Empty) returns (PurgeResponse);
 }
 
 message PurgeResponse {

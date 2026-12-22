@@ -12,6 +12,23 @@ enum AccountState {
   ACCOUNT_STATE_DISABLED = 2;
 }
 
+enum GoogleLinkStatus {
+  GOOGLE_LINK_STATUS_UNSPECIFIED = 0;
+  GOOGLE_LINK_STATUS_CONFIRMED = 1;
+  GOOGLE_LINK_STATUS_REMOVED = 2;
+}
+
+enum GoogleLinkMatch {
+  GOOGLE_LINK_MATCH_UNSPECIFIED = 0;
+  GOOGLE_LINK_MATCH_MATCHED = 1;
+  GOOGLE_LINK_MATCH_MISMATCHED = 2;
+  GOOGLE_LINK_MATCH_REMOVED = 3;
+}
+
+message GoogleLinkId {
+  bytes value = 1;
+}
+
 message AccountSummary {
   elwark.common.v1.AccountId account_id = 1;
   string display_name = 2;

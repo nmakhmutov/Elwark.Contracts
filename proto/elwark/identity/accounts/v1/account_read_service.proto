@@ -11,6 +11,9 @@ service AccountReadService {
   rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
   rpc BatchGetAccounts(BatchGetAccountsRequest) returns (BatchGetAccountsResponse);
   rpc GetAccountState(GetAccountStateRequest) returns (GetAccountStateResponse);
+  rpc ListGoogleLinks(ListGoogleLinksRequest) returns (ListGoogleLinksResponse);
+  rpc CheckGoogleLink(CheckGoogleLinkRequest) returns (CheckGoogleLinkResponse);
+  rpc MatchGoogleLink(MatchGoogleLinkRequest) returns (MatchGoogleLinkResponse);
 }
 
 message GetAccountRequest {
@@ -35,4 +38,31 @@ message GetAccountStateRequest {
 
 message GetAccountStateResponse {
   AccountDeliveryState state = 1;
+}
+
+message ListGoogleLinksRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message ListGoogleLinksResponse {
+  repeated GoogleLinkId google_link_ids = 1;
+}
+
+message CheckGoogleLinkRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  GoogleLinkId google_link_id = 2;
+}
+
+message CheckGoogleLinkResponse {
+  GoogleLinkStatus status = 1;
+}
+
+message MatchGoogleLinkRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  GoogleLinkId google_link_id = 2;
+  string google_subject = 3;
+}
+
+message MatchGoogleLinkResponse {
+  GoogleLinkMatch match = 1;
 }

@@ -4,6 +4,16 @@ Shared internal gRPC schemas for Elwark services. Consumers generate code from
 the pinned schemas in their own repositories; do not copy proto files or commit
 generated code.
 
+## Public API tokens
+
+Access tokens for a product's public HTTP API are issued by Identity and carry these agreed names.
+
+| Client | Audience | Scope | Used for |
+| --- | --- | --- | --- |
+| `elwark.folio.desktop` | `folio-api` | `folio.device` | Device registration in Folio, `POST /client/v1/devices` |
+
+Folio must check both the audience and the scope. Tokens are signed with ES384.
+
 ## Release a version
 
 `VERSION` contains a numeric `X.Y.Z` without a `v` prefix or leading zeroes.

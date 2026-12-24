@@ -21,6 +21,8 @@ service OperationsService {
   rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse);
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
   rpc ListPaymentEvents(ListPaymentEventsRequest) returns (ListPaymentEventsResponse);
+  rpc ListReviewEvents(ListReviewEventsRequest) returns (ListReviewEventsResponse);
+  rpc RetryReviewEvent(RetryReviewEventRequest) returns (google.protobuf.Empty);
   rpc RefundOrder(RefundOrderRequest) returns (google.protobuf.Empty);
 }
 
@@ -83,6 +85,40 @@ message PaymentEvent {
   elwark.common.v1.EventId event_id = 1;
   elwark.billing.v1.OrderId order_id = 2;
   string status = 3;
+}
+
+enum PaymentEventKind {
+  PAYMENT_EVENT_KIND_UNSPECIFIED = 0;
+  PAYMENT_EVENT_KIND_PAID = 1;
+  PAYMENT_EVENT_KIND_DECLINED = 2;
+  PAYMENT_EVENT_KIND_REFUNDED = 3;
+  PAYMENT_EVENT_KIND_CHARGED_BACK = 4;
+}
+
+enum PaymentReviewReason {
+  PAYMENT_REVIEW_REASON_UNSPECIFIED = 0;
+  PAYMENT_REVIEW_REASON_UNKNOWN_CHECKOUT = 1;
+  PAYMENT_REVIEW_REASON_STALE_ATTEMPT = 2;
+  PAYMENT_REVIEW_REASON_SECOND_PAYMENT = 3;
+  PAYMENT_REVIEW_REASON_QUOTE_MISMATCH = 4;
+  PAYMENT_REVIEW_REASON_PROVIDER_ORDER_CONFLICT = 5;
+  PAYMENT_REVIEW_REASON_PAYMENT_NOT_RECEIVED = 6;
+  PAYMENT_REVIEW_REASON_RETRIES_EXHAUSTED = 7;
+  PAYMENT_REVIEW_REASON_UNREADABLE = 8;
+}
+
+message ReviewEvent {
+  elwark.common.v1.EventId event_id = 1;
+  ProviderId provider_id = 2;
+  PaymentEventKind kind = 3;
+  PaymentReviewReason reason = 4;
+  optional string provider_order_id = 5;
+  optional elwark.billing.v1.CheckoutId checkout_id = 6;
+  optional elwark.billing.v1.OrderId order_id = 7;
+  optional int64 amount_minor = 8;
+  optional string currency = 9;
+  google.protobuf.Timestamp received_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
 }
 
 message ListOffersRequest {
@@ -161,6 +197,21 @@ message ListPaymentEventsRequest {
 message ListPaymentEventsResponse {
   repeated PaymentEvent events = 1;
   optional string next_token = 2;
+}
+
+message ListReviewEventsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional PaymentReviewReason reason = 2;
+}
+
+message ListReviewEventsResponse {
+  repeated ReviewEvent events = 1;
+  optional string next_token = 2;
+}
+
+message RetryReviewEventRequest {
+  elwark.common.v1.EventId event_id = 1;
+  google.protobuf.Timestamp updated_at = 2;
 }
 
 message RefundOrderRequest {

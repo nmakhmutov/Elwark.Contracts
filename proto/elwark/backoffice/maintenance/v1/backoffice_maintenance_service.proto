@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package elwark.backoffice.maintenance.v1;
+
+import "google/protobuf/empty.proto";
+
+option csharp_namespace = "Elwark.Contracts.Backoffice.Maintenance.V1";
+
+service BackofficeMaintenanceService {
+  rpc PurgeExpiredAuditRecords(google.protobuf.Empty) returns (PurgeResponse);
+  rpc PurgeExpiredSessions(google.protobuf.Empty) returns (PurgeResponse);
+}
+
+message PurgeResponse {
+  int64 deleted_count = 1;
+}

@@ -62,6 +62,7 @@ message CreateCheckoutRequest {
   SkuId sku = 2;
   string idempotency_key = 3;
   string return_url = 4;
+  optional string country = 5;
 }
 
 message CreateCheckoutResponse {

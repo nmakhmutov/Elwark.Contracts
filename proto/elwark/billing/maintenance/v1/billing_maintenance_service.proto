@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package elwark.billing.maintenance.v1;
+
+import "google/protobuf/empty.proto";
+
+option csharp_namespace = "Elwark.Contracts.Billing.Maintenance.V1";
+
+service BillingMaintenanceService {
+  rpc DeliverBillingEvents(google.protobuf.Empty) returns (DeliverBillingEventsResponse);
+  rpc ProcessProviderEvents(google.protobuf.Empty) returns (ProcessProviderEventsResponse);
+  rpc ClearExpiredCheckoutUrls(google.protobuf.Empty) returns (ClearExpiredCheckoutUrlsResponse);
+}
+
+message DeliverBillingEventsResponse {
+  int64 delivered_count = 1;
+  int64 retry_scheduled_count = 2;
+}
+
+message ProcessProviderEventsResponse {
+  int64 processed_count = 1;
+  int64 retry_scheduled_count = 2;
+}
+
+message ClearExpiredCheckoutUrlsResponse {
+  int64 cleared_count = 1;
+}

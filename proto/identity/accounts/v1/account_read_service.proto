@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package elwark.identity.accounts.v1;
+
+import "common/v1/types.proto";
+import "identity/accounts/v1/models.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Accounts.V1";
+
+service AccountReadService {
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  rpc BatchGetAccounts(BatchGetAccountsRequest) returns (BatchGetAccountsResponse);
+  rpc GetAccountState(GetAccountStateRequest) returns (GetAccountStateResponse);
+  rpc ListGoogleLinks(ListGoogleLinksRequest) returns (ListGoogleLinksResponse);
+  rpc CheckGoogleLink(CheckGoogleLinkRequest) returns (CheckGoogleLinkResponse);
+  rpc MatchGoogleLink(MatchGoogleLinkRequest) returns (MatchGoogleLinkResponse);
+}
+
+message GetAccountRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message GetAccountResponse {
+  AccountSummary account = 1;
+}
+
+message BatchGetAccountsRequest {
+  repeated elwark.common.v1.AccountId account_ids = 1;
+}
+
+message BatchGetAccountsResponse {
+  repeated AccountLookupResult results = 1;
+}
+
+message GetAccountStateRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message GetAccountStateResponse {
+  AccountDeliveryState state = 1;
+}
+
+message ListGoogleLinksRequest {
+  elwark.common.v1.AccountId account_id = 1;
+}
+
+message ListGoogleLinksResponse {
+  repeated GoogleLinkId google_link_ids = 1;
+}
+
+message CheckGoogleLinkRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  GoogleLinkId google_link_id = 2;
+}
+
+message CheckGoogleLinkResponse {
+  GoogleLinkStatus status = 1;
+}
+
+message MatchGoogleLinkRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  GoogleLinkId google_link_id = 2;
+  string google_subject = 3;
+}
+
+message MatchGoogleLinkResponse {
+  GoogleLinkMatch match = 1;
+}

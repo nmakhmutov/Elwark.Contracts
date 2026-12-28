@@ -1,0 +1,285 @@
+syntax = "proto3";
+
+package elwark.billing.admin.v1;
+
+import "billing/v1/checkout_service.proto";
+import "common/v1/types.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Billing.Admin.V1";
+
+service OperationsService {
+  rpc ListOffers(ListOffersRequest) returns (ListOffersResponse);
+  rpc SetOffer(SetOfferRequest) returns (google.protobuf.Empty);
+  rpc DeleteOffer(DeleteOfferRequest) returns (google.protobuf.Empty);
+  rpc ListPrices(ListPricesRequest) returns (ListPricesResponse);
+  rpc SetPrice(SetPriceRequest) returns (google.protobuf.Empty);
+  rpc DeletePrice(DeletePriceRequest) returns (google.protobuf.Empty);
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+  rpc SetProvider(SetProviderRequest) returns (google.protobuf.Empty);
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse);
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
+  rpc ListPaymentEvents(ListPaymentEventsRequest) returns (ListPaymentEventsResponse);
+  rpc ListReviewEvents(ListReviewEventsRequest) returns (ListReviewEventsResponse);
+  rpc RetryReviewEvent(RetryReviewEventRequest) returns (google.protobuf.Empty);
+  rpc RefundOrder(RefundOrderRequest) returns (google.protobuf.Empty);
+  rpc ListRefundReviews(ListRefundReviewsRequest) returns (ListRefundReviewsResponse);
+  rpc RequestRefundCheck(RequestRefundCheckRequest) returns (google.protobuf.Empty);
+  rpc ConfirmRefundResult(ConfirmRefundResultRequest) returns (google.protobuf.Empty);
+}
+
+message PriceId {
+  bytes value = 1;
+}
+
+message ProviderId {
+  string value = 1;
+}
+
+message AdminOffer {
+  elwark.billing.v1.SkuId sku = 1;
+  elwark.common.v1.ProductId product_id = 2;
+  repeated elwark.billing.v1.Attribute attributes = 3;
+  bool active = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+message OfferPrice {
+  PriceId price_id = 1;
+  elwark.billing.v1.SkuId sku = 2;
+  int64 amount_minor = 3;
+  string currency = 4;
+  optional string country = 5;
+  bool active = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  repeated ProviderBinding bindings = 8;
+}
+
+message ProviderBinding {
+  ProviderId provider_id = 1;
+  string provider_item = 2;
+  bool active = 3;
+  int32 priority = 4;
+}
+
+message Provider {
+  ProviderId provider_id = 1;
+  bool enabled = 2;
+  int32 priority = 3;
+  repeated string currencies = 4;
+}
+
+message Order {
+  elwark.billing.v1.OrderId order_id = 1;
+  elwark.common.v1.AccountId account_id = 2;
+  elwark.billing.v1.SkuId sku = 3;
+  int64 amount_minor = 4;
+  string currency = 5;
+  string status = 6;
+  repeated elwark.billing.v1.Attribute attributes = 7;
+  ProviderId provider_id = 8;
+  string provider_item = 9;
+  PriceId price_id = 10;
+  optional string provider_order_id = 11;
+}
+
+message PaymentEvent {
+  elwark.common.v1.EventId event_id = 1;
+  elwark.billing.v1.OrderId order_id = 2;
+  string status = 3;
+}
+
+enum PaymentEventKind {
+  PAYMENT_EVENT_KIND_UNSPECIFIED = 0;
+  PAYMENT_EVENT_KIND_PAID = 1;
+  PAYMENT_EVENT_KIND_DECLINED = 2;
+  PAYMENT_EVENT_KIND_REFUNDED = 3;
+  PAYMENT_EVENT_KIND_CHARGED_BACK = 4;
+}
+
+enum PaymentReviewReason {
+  PAYMENT_REVIEW_REASON_UNSPECIFIED = 0;
+  PAYMENT_REVIEW_REASON_UNKNOWN_CHECKOUT = 1;
+  PAYMENT_REVIEW_REASON_STALE_ATTEMPT = 2;
+  PAYMENT_REVIEW_REASON_SECOND_PAYMENT = 3;
+  PAYMENT_REVIEW_REASON_QUOTE_MISMATCH = 4;
+  PAYMENT_REVIEW_REASON_PROVIDER_ORDER_CONFLICT = 5;
+  PAYMENT_REVIEW_REASON_PAYMENT_NOT_RECEIVED = 6;
+  PAYMENT_REVIEW_REASON_RETRIES_EXHAUSTED = 7;
+  PAYMENT_REVIEW_REASON_UNREADABLE = 8;
+}
+
+message ReviewEvent {
+  elwark.common.v1.EventId event_id = 1;
+  ProviderId provider_id = 2;
+  PaymentEventKind kind = 3;
+  PaymentReviewReason reason = 4;
+  optional string provider_order_id = 5;
+  optional elwark.billing.v1.CheckoutId checkout_id = 6;
+  optional elwark.billing.v1.OrderId order_id = 7;
+  optional int64 amount_minor = 8;
+  optional string currency = 9;
+  google.protobuf.Timestamp received_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+enum RefundAttemptStatus {
+  REFUND_ATTEMPT_STATUS_UNSPECIFIED = 0;
+  REFUND_ATTEMPT_STATUS_UNKNOWN = 1;
+  REFUND_ATTEMPT_STATUS_ACCEPTED = 2;
+}
+
+enum RefundCheckStatus {
+  REFUND_CHECK_STATUS_UNSPECIFIED = 0;
+  REFUND_CHECK_STATUS_WAITING = 1;
+  REFUND_CHECK_STATUS_AWAITING_EVENT = 2;
+  REFUND_CHECK_STATUS_REVIEW = 3;
+}
+
+enum RefundReviewReason {
+  REFUND_REVIEW_REASON_UNSPECIFIED = 0;
+  REFUND_REVIEW_REASON_PAYMENT_MISMATCH = 1;
+  REFUND_REVIEW_REASON_AMOUNT_MISMATCH = 2;
+  REFUND_REVIEW_REASON_CONFLICTING_REVERSAL = 3;
+  REFUND_REVIEW_REASON_EVENT_CONFLICT = 4;
+  REFUND_REVIEW_REASON_AMBIGUOUS_ATTEMPT = 5;
+}
+
+message RefundAttemptRef {
+  elwark.billing.v1.OrderId order_id = 1;
+  int32 sequence = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message RefundReview {
+  RefundAttemptRef attempt = 1;
+  ProviderId provider_id = 2;
+  string provider_order_id = 3;
+  int64 amount_minor = 4;
+  string currency = 5;
+  google.protobuf.Timestamp requested_at = 6;
+  RefundAttemptStatus attempt_status = 7;
+  RefundCheckStatus check_status = 8;
+  optional RefundReviewReason review_reason = 9;
+  optional google.protobuf.Timestamp last_check_at = 10;
+  optional google.protobuf.Timestamp next_check_at = 11;
+}
+
+message ListOffersRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListOffersResponse {
+  repeated AdminOffer offers = 1;
+  optional string next_token = 2;
+}
+
+message SetOfferRequest {
+  AdminOffer offer = 1;
+}
+
+message DeleteOfferRequest {
+  elwark.billing.v1.SkuId sku = 1;
+}
+
+message ListPricesRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional elwark.billing.v1.SkuId sku = 2;
+  optional ProviderId provider_id = 3;
+  optional string provider_item = 4;
+  optional bool active = 5;
+}
+
+message ListPricesResponse {
+  repeated OfferPrice prices = 1;
+  optional string next_token = 2;
+}
+
+message SetPriceRequest {
+  OfferPrice price = 1;
+}
+
+message DeletePriceRequest {
+  PriceId price_id = 1;
+}
+
+message ListProvidersRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListProvidersResponse {
+  repeated Provider providers = 1;
+  optional string next_token = 2;
+}
+
+message SetProviderRequest {
+  Provider provider = 1;
+}
+
+message ListOrdersRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListOrdersResponse {
+  repeated Order orders = 1;
+  optional string next_token = 2;
+}
+
+message GetOrderRequest {
+  elwark.billing.v1.OrderId order_id = 1;
+}
+
+message GetOrderResponse {
+  Order order = 1;
+  optional RefundReview pending_refund = 2;
+}
+
+message ListPaymentEventsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  elwark.billing.v1.OrderId order_id = 2;
+}
+
+message ListPaymentEventsResponse {
+  repeated PaymentEvent events = 1;
+  optional string next_token = 2;
+}
+
+message ListReviewEventsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional PaymentReviewReason reason = 2;
+}
+
+message ListReviewEventsResponse {
+  repeated ReviewEvent events = 1;
+  optional string next_token = 2;
+}
+
+message RetryReviewEventRequest {
+  elwark.common.v1.EventId event_id = 1;
+  google.protobuf.Timestamp updated_at = 2;
+}
+
+message RefundOrderRequest {
+  elwark.billing.v1.OrderId order_id = 1;
+  string reason = 2;
+}
+
+message ListRefundReviewsRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListRefundReviewsResponse {
+  repeated RefundReview refunds = 1;
+  optional string next_token = 2;
+}
+
+message RequestRefundCheckRequest {
+  RefundAttemptRef attempt = 1;
+}
+
+message ConfirmRefundResultRequest {
+  RefundAttemptRef attempt = 1;
+  string provider_confirmation_id = 2;
+  string reason = 3;
+}

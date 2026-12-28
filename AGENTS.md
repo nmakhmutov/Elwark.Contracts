@@ -1,58 +1,42 @@
 # Elwark Contracts
 
-The single source of the internal gRPC contracts of Elwark (Identity, Folio, Fit, Billing): `.proto` schemas and
-releases. Consumers pin this repository as a `contracts/` submodule and generate code at build
-time in their own repositories; nothing here runs or deploys.
+Canonical internal gRPC schemas. Consumers generate code at build time.
+[Queue](../Elwark.Folio/docs/tasks/ROADMAP.md)
 
 ## Working rules
 
-This section is identical in every Elwark repository.
-
-- **Code style in every language:** no comments of any kind in code you write or change (`//`, `/* */`, `///`,
-  `@* *@`, `<!-- -->`, CSS/JS comments); keep comments you did not write. A `return` on its own line after other
-  statements gets one blank line above it, except as the first statement of a block, the body of a brace-less
-  `if`/`else`/loop, a `case` statement or a one-line guard.
-- **Owner:** the owner's newest instruction wins. Unclear or conflicting requirement: ask, never guess. Reply to the
-  owner only in Russian, one question at a time; identifiers, paths and commands stay as they are.
-- **Git:** without a direct instruction from the owner never create branches or worktrees, commit, push, stash or
-  change the index. Restore a file with `git show HEAD:path > path`. Never create a nested repository.
-- **Commands:** run every command plainly with `timeout <seconds>` (`timeout 900 dotnet test <solution>`), without
-  environment prefixes or redirected home folders. No `sed -i`; no backup or stray files. If a tool cannot write where
-  it needs, stop and ask.
-- **Secrets** never go into sources, docs, images or logs.
-- **Delegation:** the session model orchestrates and does not write code. Implementation goes to the model one tier
-  below the orchestrator, review to the orchestrator's tier, a critical review (authentication, migrations, deleting
-  user data) one tier above. Tiers: Fable → Opus → Sonnet → Haiku. At most three code-writing agents at once, each in
-  its own copy; results merge with `git merge-file`. Every brief repeats this section and the engineering standard.
-- **Done** means: Release build with zero warnings, all affected test suites green, the diff checked against these
-  rules, and a short Russian report of what changed, what was run and what is not done.
+- Latest owner instruction wins. Ask about conflicts or ambiguity, one question at a time. Reply in Russian.
+  Preserve commands, identifiers and paths. Keep secrets out of code, docs, images and logs.
+- Direct approval required for branches, worktrees, index changes, commits, pushes and stashes. No nested repos.
+  Restore via `git show HEAD:path > path`.
+- Always `timeout <seconds> <command>`. No env prefixes, redirected homes, `sed -i`, backups or stray files.
+  Stop and ask on write denial.
+- No new code comments in any language. Keep others' comments. Blank line before standalone `return` after
+  statements except braceless branches/loops, cases and one-line guards.
+- Handle analysis and docs directly. For code delegate implementation and tests to one writer one tier down.
+  Coordinator independently reviews the diff and evidence at session tier. Escalate critical review (auth,
+  migrations, user data deletion) one up. Fable → Opus → Sonnet → Haiku. Cite applicable rules and standards.
+  Reuse the writer for fixes. Only parallelize independent changes worth the overhead (≤3 writers,
+  separate copies, merge via `git merge-file`). No nested delegation.
+- Assign each check once. Share local logs by path with exit status, totals, warnings and distinct failures.
+  Repeat required runs and recheck affected changes. Verify full acceptance on the final inputs.
+- Done requires warning-free Release, affected suites green, diff checked against rules and a short Russian
+  report of changes, checks and gaps.
 
 ## Project specifics
 
-| Path | Contents |
-|---|---|
-| `proto/elwark/<service>/.../v1/` | Schemas: `common/v1`, `identity/{accounts,admin,events,messaging,security}/v1`, `folio/admin/v1`, `fit/admin/v1`, `billing/{v1,admin/v1,events/v1}` |
-| `buf.yaml` | Module `proto`; no lint or breaking rules |
-| `VERSION` | Release version `X.Y.Z` |
-| `.github/workflows/contracts.yml` | `buf format`, `buf build` with Buf 1.75.0; publishes the tag |
-| `docs/CRYPTO-PROFILE.md` | Crypto profile of all services |
+- `proto/<service>/.../v1/`: common, backoffice, identity, folio, fit, billing. Package prefix
+  `elwark.<service>...v1`, imports relative to proto/. Update protocol v1 in place, independently of
+  VERSION (X.Y.Z). No compatibility-only packages.
+- No `reserved`. Number fields (including oneof) consecutively from 1 in declaration order, renumber after
+  deletion. Enums from 0 (UNSPECIFIED). Use google.protobuf.Timestamp updated_at.
+  No revisions, emails, addresses, tokens or raw provider payloads.
+- Protobuf account IDs use `elwark.common.v1.AccountId` (`message AccountId { int64 value = 1; }`).
+  Use the [shared message](proto/common/v1/types.proto) with positive value, never a bare scalar.
+- CI validates VERSION and compiles the schemas with protoc. It does not create tags or releases.
+- Owner alone runs submodule commands. Pin contracts/ separately to a release tag, never a branch or
+  `update --remote`. Never copy proto files or commit generated code.
 
 ```sh
-timeout 120 buf format --diff --exit-code
-timeout 120 buf build
+timeout 120 protoc --proto_path=proto --fatal_warnings --include_imports --descriptor_set_out=/dev/null $(find proto -name '*.proto' | sort)
 ```
-
-- **Packages** match directories (`elwark.identity.accounts.v1`); `.v1` is the protocol major, independent of the
-  release version. Changes update the current `.v1` in place; no compatibility-only packages.
-- **Numbering:** never `reserved`; message fields are numbered consecutively from 1 in declaration order (`oneof`
-  fields included) and renumbered after a deletion; enum values from 0, starting with `UNSPECIFIED`.
-- **Content:** `AccountId` is a decimal string (`elwark.common.v1.AccountId`), never a number. Freshness is
-  `google.protobuf.Timestamp updated_at`; there are no revision counters. No emails, addresses, tokens or raw provider
-  payloads in schemas. Format with `buf format`.
-- **Change flow:** schema diff in one change → owner review → the owner merges a `VERSION` change to `master` → CI
-  creates the annotated tag `vX.Y.Z` and a GitHub Release. Tags are never moved or reused; agents never tag or push.
-- **Consumers** pin `contracts/` to a release tag in a separate change, never build against a branch or
-  `update --remote`, never copy proto files and never commit generated code. The owner runs submodule commands.
-- **Crypto profile** for every service: [docs/CRYPTO-PROFILE.md](docs/CRYPTO-PROFILE.md) (ES384, AES-256, TLS 1.3,
-  OpenSSL 3.5 or newer). Queue:
-  [ROADMAP.md](../Elwark.Folio/docs/tasks/ROADMAP.md).

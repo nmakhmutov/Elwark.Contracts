@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package elwark.identity.admin.v1;
+
+import "common/v1/types.proto";
+import "identity/admin/v1/models.proto";
+import "identity/messaging/v1/messaging_service.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Admin.V1";
+
+service MessageAdminService {
+  rpc ListMessageRequests(ListMessageRequestsRequest) returns (ListMessageRequestsResponse);
+  rpc GetMessageRequest(GetMessageRequestRequest) returns (GetMessageRequestResponse);
+}
+
+message ListMessageRequestsRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional ApplicationId application_id = 2;
+  optional elwark.common.v1.AccountId account_id = 3;
+  optional elwark.identity.messaging.v1.MessageStatus status = 4;
+}
+
+message ListMessageRequestsResponse {
+  repeated MessageRequestSummary items = 1;
+  optional string next_token = 2;
+}
+
+message GetMessageRequestRequest {
+  elwark.identity.messaging.v1.MessageId message_id = 1;
+}
+
+message GetMessageRequestResponse {
+  MessageRequestSummary message = 1;
+}

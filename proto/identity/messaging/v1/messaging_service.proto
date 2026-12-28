@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package elwark.identity.messaging.v1;
+
+import "common/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Identity.Messaging.V1";
+
+service MessagingService {
+  rpc EnqueueMessage(EnqueueMessageRequest) returns (EnqueueMessageResponse);
+  rpc GetMessageStatus(GetMessageStatusRequest) returns (GetMessageStatusResponse);
+}
+
+enum MessageStatus {
+  MESSAGE_STATUS_UNSPECIFIED = 0;
+  MESSAGE_STATUS_PENDING = 1;
+  MESSAGE_STATUS_SENT = 2;
+  MESSAGE_STATUS_NOT_FOUND = 3;
+}
+
+message MessageId {
+  bytes value = 1;
+}
+
+message EmailContent {
+  string subject = 1;
+  string body = 2;
+}
+
+message EnqueueMessageRequest {
+  elwark.common.v1.AccountId account_id = 1;
+  string idempotency_key = 2;
+  google.protobuf.Timestamp scheduled_at = 3;
+  oneof content {
+    EmailContent email = 4;
+  }
+}
+
+message EnqueueMessageResponse {
+  MessageId message_id = 1;
+  MessageStatus status = 2;
+  google.protobuf.Timestamp accepted_at = 3;
+  bool replayed = 4;
+}
+
+message GetMessageStatusRequest {
+  MessageId message_id = 1;
+}
+
+message GetMessageStatusResponse {
+  MessageId message_id = 1;
+  MessageStatus status = 2;
+  google.protobuf.Timestamp processed_at = 3;
+}

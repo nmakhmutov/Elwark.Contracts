@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package elwark.folio.admin.v1;
+
+import "common/v1/types.proto";
+import "folio/admin/v1/models.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Elwark.Contracts.Folio.Admin.V1";
+
+service LicenseService {
+  rpc ListLicenses(ListLicensesRequest) returns (ListLicensesResponse);
+  rpc GetLicense(GetLicenseRequest) returns (GetLicenseResponse);
+  rpc IssueGift(IssueGiftRequest) returns (IssueGiftResponse);
+  rpc RevokeLicense(RevokeLicenseRequest) returns (RevokeLicenseResponse);
+  rpc AssignLicenseGroup(AssignLicenseGroupRequest) returns (AssignLicenseGroupResponse);
+  rpc ListFeatureOverrides(ListFeatureOverridesRequest) returns (ListFeatureOverridesResponse);
+  rpc SetFeatureOverride(SetFeatureOverrideRequest) returns (SetFeatureOverrideResponse);
+  rpc ClearFeatureOverride(ClearFeatureOverrideRequest) returns (google.protobuf.Empty);
+  rpc PreviewFeatureAccess(PreviewFeatureAccessRequest) returns (PreviewFeatureAccessResponse);
+  rpc ListLicenseActivations(ListLicenseActivationsRequest) returns (ListLicenseActivationsResponse);
+  rpc ListLicenseDevices(ListLicenseDevicesRequest) returns (ListLicenseDevicesResponse);
+}
+
+message ListLicensesRequest {
+  elwark.common.v1.PageRequest page = 1;
+  optional LicenseStatus status = 2;
+  optional LicenseKind kind = 3;
+  optional elwark.common.v1.AccountId account_id = 4;
+}
+
+message ListLicensesResponse {
+  repeated LicenseSummary items = 1;
+  optional string next_token = 2;
+}
+
+message GetLicenseRequest {
+  LicenseId license_id = 1;
+}
+
+message GetLicenseResponse {
+  LicenseDetails license = 1;
+}
+
+message IssueGiftRequest {
+  elwark.common.v1.AccountId recipient_account_id = 1;
+  elwark.common.v1.ProductId product_id = 2;
+  int32 major_version = 3;
+  optional int32 seats = 4;
+  string idempotency_key = 5;
+}
+
+message IssueGiftResponse {
+  LicenseSummary license = 1;
+}
+
+message RevokeLicenseRequest {
+  LicenseId license_id = 1;
+  optional string reason = 2;
+}
+
+message RevokeLicenseResponse {
+  LicenseSummary license = 1;
+}
+
+message AssignLicenseGroupRequest {
+  LicenseId license_id = 1;
+  LicenseGroupId group_id = 2;
+}
+
+message AssignLicenseGroupResponse {
+  LicenseSummary license = 1;
+}
+
+message ListFeatureOverridesRequest {
+  LicenseId license_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListFeatureOverridesResponse {
+  repeated FeatureOverride items = 1;
+  optional string next_token = 2;
+}
+
+message SetFeatureOverrideRequest {
+  LicenseId license_id = 1;
+  FeatureOverride override = 2;
+}
+
+message SetFeatureOverrideResponse {
+  FeatureOverride override = 1;
+}
+
+message ClearFeatureOverrideRequest {
+  LicenseId license_id = 1;
+  FeatureFlagId flag_id = 2;
+}
+
+message PreviewFeatureAccessRequest {
+  LicenseId license_id = 1;
+  string version = 2;
+  optional string channel = 3;
+}
+
+message PreviewFeatureAccessResponse {
+  repeated EffectiveFeature effective_features = 1;
+}
+
+message ActivationId {
+  bytes value = 1;
+}
+
+message LicenseActivationSummary {
+  ActivationId activation_id = 1;
+  DeviceId device_id = 2;
+  google.protobuf.Timestamp activated_at = 3;
+  google.protobuf.Timestamp released_at = 4;
+}
+
+message ListLicenseActivationsRequest {
+  LicenseId license_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListLicenseActivationsResponse {
+  repeated LicenseActivationSummary items = 1;
+  optional string next_token = 2;
+}
+
+message ListLicenseDevicesRequest {
+  LicenseId license_id = 1;
+  elwark.common.v1.PageRequest page = 2;
+}
+
+message ListLicenseDevicesResponse {
+  repeated LicenseDeviceSummary items = 1;
+  optional string next_token = 2;
+}

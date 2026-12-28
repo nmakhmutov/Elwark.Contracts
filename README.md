@@ -4,6 +4,20 @@ Shared internal gRPC schemas for Elwark services. Consumers generate code from
 the pinned schemas in their own repositories; do not copy proto files or commit
 generated code.
 
+## AccountId
+
+В Protobuf все идентификаторы аккаунтов используют [общее сообщение](proto/common/v1/types.proto)
+`elwark.common.v1.AccountId`. Поле `value` содержит положительный номер аккаунта.
+
+```proto
+message AccountId {
+  int64 value = 1;
+}
+```
+
+В запросах, ответах и событиях тип поля — `elwark.common.v1.AccountId`, для списка —
+`repeated elwark.common.v1.AccountId`. Скалярные `int64` и `string` вместо сообщения недопустимы.
+
 ## Public API tokens
 
 Access tokens for a product's public HTTP API are issued by Identity and carry these agreed names.
@@ -14,27 +28,74 @@ Access tokens for a product's public HTTP API are issued by Identity and carry t
 
 Folio must check both the audience and the scope. Tokens are signed with ES384.
 
-## Release a version
+## Администрирование Folio
 
-`VERSION` contains a numeric `X.Y.Z` without a `v` prefix or leading zeroes.
-Release versions are independent of the wire package version `.v1`.
+[Folio admin v1](proto/folio/admin/v1) обслуживает Backoffice и регистрацию опубликованных релизов.
+На чтение нужен делегированный токен для `folio-admin` с `folio.admin.read` и ролью `folio.viewer`
+или `folio.admin`. Для изменений нужны `folio.admin.write` и `folio.admin`. Автор операции — сотрудник
+из `sub`. Только издатель `elwark.folio.publisher` вызывает `RegisterRelease` с машинным токеном
+для `folio-releases` и правом `folio.releases.register`.
 
-1. Review schema changes and producer and consumer behavior. Complete the outstanding first-release
-   decisions and Billing review in the release plan.
-2. Change `VERSION` to the intended new version and merge the reviewed commit
-   into `master`. Once schema checks pass, CI publishes an annotated `vX.Y.Z`
-   tag at that exact commit and creates a GitHub Release. Tags are immutable;
-   a tag pointing to another commit fails the job. A rerun can complete a missing
-   release for a tag already pointing to the same commit.
-3. Check the release and CI run, then update each consumer pin in a separate PR.
+В [IssueGiftRequest](proto/folio/admin/v1/license_service.proto) передавайте `idempotency_key` —
+непустой UUID в формате `D`. Создавайте ключ один раз на отправку формы и сохраняйте его при повторе.
+Повтор с тем же автором и параметрами возвращает выданную лицензию. Повтор с изменёнными данными
+завершается ошибкой `AlreadyExists`. Для второго подарка нужен новый ключ.
 
-Installing the workflow alone does not publish the current `1.0.0`; the first
-automatic release requires a subsequent change to `VERSION` on `master`.
-PRs, `main`, and manual runs perform checks only. Only the publish job receives
-`contents: write`. Events created by `GITHUB_TOKEN` do not start downstream
-workflows; future cross-repository updates require separate integration and
-credentials. Contracts has no runtime to deploy. Changes to `.v1` may be
-incompatible and require coordination. CI runs `buf format` and `buf build` only.
+UUID в полях `bytes` передаются в сетевом порядке. В списках `page.limit` по умолчанию равен 25,
+максимум 100. Для продолжения передайте `next_token` в `page.token` с исходными фильтрами.
+
+## Billing
+
+[Схемы Billing v1](proto/billing) описывают покупку, чеки, события, обслуживание и административные операции.
+Для ручного возврата [`RefundOrderRequest`](proto/billing/admin/v1/operations_service.proto) передаёт
+идентификатор заказа `order_id` в поле 1 и служебную причину `reason` в поле 2.
+Строка обязательна для операции. Отсутствующее поле в proto3 читается как пустая строка.
+Backoffice и Billing должны отклонять пустую строку, строку из одних пробелов, текст длиннее
+200 символов, управляющие символы и `@`. Billing определяет сотрудника по делегированному токену.
+Текст причины хранит только Billing в истории возврата. В журнал Backoffice и чеки он не входит.
+В [`PurchaseReversed`](proto/billing/events/v1/billing_events_service.proto) поле `reason` по-прежнему
+различает возврат и оспаривание платежа. Служебный текст в событие не входит.
+
+### Разбор возвратов
+
+В [`OperationsService`](proto/billing/admin/v1/operations_service.proto) для чтения нужны
+`billing.admin.read` и роль `billing.viewer` или `billing.admin`.
+
+- `ListRefundReviews` показывает расхождения сразу, остальные незавершённые попытки — с момента
+  `requested_at + 24 часа`, независимо от расписания проверок. Сначала идут самые старые запросы,
+  при одинаковом времени — по `order_id`. Для продолжения передайте `next_token` в `page.token`.
+- `GetOrderResponse.pending_refund` возвращает текущую незавершённую попытку с момента запроса.
+  По ней можно начать сверку до появления заказа в списке. После завершения поле отсутствует.
+- Возраст считается от `requested_at`. В `attempt_status` различаются неизвестный исход и принятие
+  заявки посредником. Принятие заявки ещё не означает выплату. В `check_status` передаётся состояние
+  сверки, в `review_reason` — код расхождения. Если проверки ещё не было, `last_check_at` отсутствует.
+  Если следующая проверка не назначена, `next_check_at` отсутствует.
+
+Обе команды требуют делегированного токена для `billing-admin`, роли `billing.admin`, права
+`billing.admin.write` и подтверждения passkey не старше двух минут. Передавайте `attempt` из ответа
+Billing целиком. В него входят `order_id`, положительный номер попытки `sequence` и версия `updated_at`
+с точностью до микросекунды. Billing проверяет их под блокировкой заказа. При смене попытки или
+версии возвращает `Aborted`. После обращения к посреднику Billing повторно проверяет актуальность
+попытки и право завершить сверку.
+
+- `RequestRefundCheck` запрашивает состояние исходной попытки по правилам автоматической сверки.
+  Команда не вызывает `RefundOrder` и не отправляет деньги.
+- `ConfirmRefundResult` требует служебную причину `reason` по правилам ручного возврата и
+  `provider_confirmation_id` — идентификатор подтверждения у посредника. От 1 до 256 символов ASCII,
+  первый — латинская буква или цифра, далее допустимы ещё `_` и `-`. Ссылку в виде URL,
+  ответ посредника и желаемый итог передавать нельзя. Billing сам проверяет подтверждение
+  у посредника, сопоставляет заказ, попытку, платёж, полную сумму и валюту. Пока подтверждения
+  нет или данные расходятся, разбор остаётся открытым. Причина хранится только в Billing.
+
+Обе команды возвращают `google.protobuf.Empty`. Для проверки результата перечитайте `GetOrder`.
+При потере ответа не повторяйте команду автоматически.
+
+## Проверка схем
+
+[CI](.github/workflows/contracts.yml) запускается при изменениях `proto/`, `VERSION` или самого workflow,
+а также вручную. Он проверяет формат `VERSION` (`X.Y.Z` без префикса `v` и ведущих нулей)
+и компилирует все схемы через `protoc`. Публикация релизов и создание тегов отключены.
+Версия файла и версия протокола `v1` независимы.
 
 ## Release rules
 
@@ -116,20 +177,6 @@ timeout 120 git push
 ```
 
 Open the separate PR, wait for CI and merge through the normal workflow.
-Deployment is a separate step.
 
-## Build and deploy consumers
-
-Contracts has no runtime to deploy. CI and deployment builds must check out the
-consumer repository with submodules recursively and have read access to the
-private Contracts repository. For Identity's GitHub Actions workflow, configure
-`secrets.CONTRACTS_READ_TOKEN` for the recursive checkout. That token must have
-Contents: read access to both private repositories, Identity and Contracts; a
-fine-grained token must include both selected repositories. Do not put
-credentials in the repository.
-
-Use the consumer repository root as the build context so it includes the pinned
-`contracts/` directory. Build and test the consumer against that pin, then
-deploy its own artifacts using the consumer's deployment process. For in-place
-v1 changes, coordinate producer and consumer behavior and deployment order;
-check the relevant services together before rollout.
+CI потребителя собирает и тестирует код с закреплённым коммитом `contracts/`.
+При обновлении проверьте соответствие указателя выбранному тегу и совместимость сервисов.

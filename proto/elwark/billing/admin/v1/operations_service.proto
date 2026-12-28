@@ -24,6 +24,9 @@ service OperationsService {
   rpc ListReviewEvents(ListReviewEventsRequest) returns (ListReviewEventsResponse);
   rpc RetryReviewEvent(RetryReviewEventRequest) returns (google.protobuf.Empty);
   rpc RefundOrder(RefundOrderRequest) returns (google.protobuf.Empty);
+  rpc ListRefundReviews(ListRefundReviewsRequest) returns (ListRefundReviewsResponse);
+  rpc RequestRefundCheck(RequestRefundCheckRequest) returns (google.protobuf.Empty);
+  rpc ConfirmRefundResult(ConfirmRefundResultRequest) returns (google.protobuf.Empty);
 }
 
 message PriceId {
@@ -121,6 +124,48 @@ message ReviewEvent {
   google.protobuf.Timestamp updated_at = 11;
 }
 
+enum RefundAttemptStatus {
+  REFUND_ATTEMPT_STATUS_UNSPECIFIED = 0;
+  REFUND_ATTEMPT_STATUS_UNKNOWN = 1;
+  REFUND_ATTEMPT_STATUS_ACCEPTED = 2;
+}
+
+enum RefundCheckStatus {
+  REFUND_CHECK_STATUS_UNSPECIFIED = 0;
+  REFUND_CHECK_STATUS_WAITING = 1;
+  REFUND_CHECK_STATUS_AWAITING_EVENT = 2;
+  REFUND_CHECK_STATUS_REVIEW = 3;
+}
+
+enum RefundReviewReason {
+  REFUND_REVIEW_REASON_UNSPECIFIED = 0;
+  REFUND_REVIEW_REASON_PAYMENT_MISMATCH = 1;
+  REFUND_REVIEW_REASON_AMOUNT_MISMATCH = 2;
+  REFUND_REVIEW_REASON_CONFLICTING_REVERSAL = 3;
+  REFUND_REVIEW_REASON_EVENT_CONFLICT = 4;
+  REFUND_REVIEW_REASON_AMBIGUOUS_ATTEMPT = 5;
+}
+
+message RefundAttemptRef {
+  elwark.billing.v1.OrderId order_id = 1;
+  int32 sequence = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message RefundReview {
+  RefundAttemptRef attempt = 1;
+  ProviderId provider_id = 2;
+  string provider_order_id = 3;
+  int64 amount_minor = 4;
+  string currency = 5;
+  google.protobuf.Timestamp requested_at = 6;
+  RefundAttemptStatus attempt_status = 7;
+  RefundCheckStatus check_status = 8;
+  optional RefundReviewReason review_reason = 9;
+  optional google.protobuf.Timestamp last_check_at = 10;
+  optional google.protobuf.Timestamp next_check_at = 11;
+}
+
 message ListOffersRequest {
   elwark.common.v1.PageRequest page = 1;
 }
@@ -187,6 +232,7 @@ message GetOrderRequest {
 
 message GetOrderResponse {
   Order order = 1;
+  optional RefundReview pending_refund = 2;
 }
 
 message ListPaymentEventsRequest {
@@ -216,4 +262,24 @@ message RetryReviewEventRequest {
 
 message RefundOrderRequest {
   elwark.billing.v1.OrderId order_id = 1;
+  string reason = 2;
+}
+
+message ListRefundReviewsRequest {
+  elwark.common.v1.PageRequest page = 1;
+}
+
+message ListRefundReviewsResponse {
+  repeated RefundReview refunds = 1;
+  optional string next_token = 2;
+}
+
+message RequestRefundCheckRequest {
+  RefundAttemptRef attempt = 1;
+}
+
+message ConfirmRefundResultRequest {
+  RefundAttemptRef attempt = 1;
+  string provider_confirmation_id = 2;
+  string reason = 3;
 }
